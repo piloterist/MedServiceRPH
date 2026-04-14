@@ -231,14 +231,14 @@ const NAV=[
 
 // ─── DASHBOARD ────────────────────────────────────────────────────────────────
 
-function Dashboard({setPage}){
-  const open=REQUESTS.filter(r=>!["Завершена","Закрыта"].includes(r.status)).length;
-  const overdue=REQUESTS.filter(r=>r.status==="Просрочена").length;
-  const noEng=REQUESTS.filter(r=>!r.engineer).length;
-  const repeated=REQUESTS.filter(r=>r.repeated).length;
+function Dashboard({setPage,requests}){
+  const open=requests.filter(r=>!["Завершена","Закрыта"].includes(r.status)).length;
+  const overdue=requests.filter(r=>r.status==="Просрочена").length;
+  const noEng=requests.filter(r=>!r.engineer).length;
+  const repeated=requests.filter(r=>r.repeated).length;
   const overdTO=EQUIPMENT.filter(e=>e.overdue).length;
-  const wtC={};REQUESTS.forEach(r=>{wtC[r.workType]=(wtC[r.workType]||0)+1;});
-  const regC={};REQUESTS.forEach(r=>{regC[r.region]=(regC[r.region]||0)+1;});
+  const wtC={};requests.forEach(r=>{wtC[r.workType]=(wtC[r.workType]||0)+1;});
+  const regC={};requests.forEach(r=>{regC[r.region]=(regC[r.region]||0)+1;});
   const maxWT=Math.max(...Object.values(wtC));
   const maxR=Math.max(...Object.values(regC));
   const wtL={И:"Инсталляция",Д:"Диагностика",ТО:"Тех. обслуживание",Р:"Ремонт",ОБ:"Обучение",З:"Звонок",ДИ:"Демонтаж"};
@@ -340,7 +340,7 @@ function Dashboard({setPage}){
         {/* Recent comments */}
         <div style={S.card}>
           <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>Последние комментарии</div>
-          {REQUESTS.slice(0,4).map(r=>(
+          {requests.slice(0,4).map(r=>(
             <div key={r.id} style={{marginBottom:8,paddingBottom:8,borderBottom:"1px solid #f1f5f9",cursor:"pointer"}} onClick={()=>setPage("requests")}>
               <div style={{display:"flex",justifyContent:"space-between",marginBottom:2}}>
                 <span style={{fontSize:12,fontWeight:600,color:"#1d4ed8"}}>{r.id}</span>
@@ -370,7 +370,7 @@ function Dashboard({setPage}){
 
 // ─── REQUESTS ─────────────────────────────────────────────────────────────────
 
-function Requests(){
+function Requests({requests,addRequest}){
   const[search,setSearch]=useState("");
   const[stF,setStF]=useState("Все");
   const[wtF,setWtF]=useState("Все");
@@ -380,7 +380,7 @@ function Requests(){
   const[showStatus,setShowStatus]=useState(false);
   const statuses=["Все","Новая","В работе","Назначена","Ожидает выезда","Ожидает ЗЧ","Ожидает согласования","Завершена","Просрочена","Без основания"];
   const wts=["Все","И","Д","ТО","Р","ОБ","З","ДИ"];
-  const filtered=REQUESTS.filter(r=>{
+  const filtered=requests.filter(r=>{
     const q=search.toLowerCase();
     return(!q||r.id.toLowerCase().includes(q)||r.equipment.toLowerCase().includes(q)||r.sn.toLowerCase().includes(q)||(r.engineer||"").toLowerCase().includes(q)||r.lpu.toLowerCase().includes(q))
       &&(stF==="Все"||r.status===stF)&&(wtF==="Все"||r.workType===wtF);
@@ -444,10 +444,10 @@ function Requests(){
             </tbody>
           </table>
         </div>
-        <div style={{padding:"8px 14px",borderTop:"1px solid #f1f5f9",fontSize:12,color:"#64748b"}}>Показано {filtered.length} из {REQUESTS.length} заявок</div>
+        <div style={{padding:"8px 14px",borderTop:"1px solid #f1f5f9",fontSize:12,color:"#64748b"}}>Показано {filtered.length} из {requests.length} заявок</div>
       </div>
       {sel&&<ReqDrawer req={sel} onClose={()=>setSel(null)} onAssign={()=>setShowAssign(true)} onStatus={()=>setShowStatus(true)}/>}
-      {showNew&&<NewReqModal onClose={()=>setShowNew(false)}/>}
+      {showNew&&<NewReqModal onClose={()=>setShowNew(false)} onAdd={r=>{addRequest(r);setShowNew(false);}}/>}
       {showAssign&&<AssignModal onClose={()=>setShowAssign(false)}/>}
       {showStatus&&<StatusModal current={sel?.status} onClose={()=>setShowStatus(false)}/>}
     </div>
@@ -571,9 +571,56 @@ function ReqDrawer({req,onClose,onAssign,onStatus}){
   );
 }
 
-function NewReqModal({onClose}){
+function NewReqModal({onClose,onAdd}){
   const[sn,setSN]=useState("");
+  const[wt,setWt]=useState("");
+  const[budget,setBudget]=useState("");
+  const[customer,setCustomer]=useState("");
+  const[custCity,setCustCity]=useState("");
+  const[tm,setTm]=useState("");
+  const[region,setRegion]=useState("");
+  const[lpu,setLpu]=useState("");
+  const[basis,setBasis]=useState("");
+  const[engineer,setEngineer]=useState("");
+  const[comment,setComment]=useState("");
+  const[errors,setErrors]=useState({});
   const found=EQUIPMENT.find(e=>e.sn.toLowerCase()===sn.toLowerCase());
+  // auto-fill from equipment registry when SN matches
+  useEffect(()=>{
+    if(found){
+      if(!lpu)setLpu(found.lpu);
+      if(!region)setRegion(found.region);
+      if(!custCity)setCustCity(found.city);
+    }
+  },[found?.sn]);
+  const clrErr=f=>setErrors(p=>{const n={...p};delete n[f];return n;});
+  const validate=()=>{
+    const e={};
+    if(!sn.trim())e.sn="Обязательное поле";
+    if(!wt)e.wt="Выберите вид работ";
+    if(!budget)e.budget="Выберите бюджет";
+    return e;
+  };
+  const submit=()=>{
+    const e=validate();
+    if(Object.keys(e).length){setErrors(e);return;}
+    const today=new Date().toISOString().slice(0,10);
+    const newId="СЗ-"+today.slice(0,4)+"-"+String(Date.now()).slice(-3);
+    onAdd({
+      id:newId,ax:"—",date:today,status:"Новая",workType:wt,budget,
+      equipment:found?found.model:sn,sn:sn.toUpperCase(),
+      customer:customer||"—",custCity:custCity||"—",tm:tm||"—",
+      region:region||"—",lpu:lpu||"—",lpuCity:custCity||"—",
+      basis:basis||null,engineer:engineer||null,
+      departDate:null,doneDate:null,daysDepart:null,daysWork:null,
+      repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:0,
+      comment:comment||"",defect:null,docs:0,
+    });
+  };
+  const Err=({f})=>errors[f]?<div style={{fontSize:11,color:"#ef4444",marginTop:2}}>{errors[f]}</div>:null;
+  const reqBorder=f=>errors[f]?"#ef4444":undefined;
+  const wts=["И","Д","ТО","Р","ОБ","З","ДИ"];
+  const budgets=["Гарантия","Платный","Коммерция"];
   return(
     <div style={S.modal} onClick={e=>e.target===e.currentTarget&&onClose()}>
       <div style={S.modalBox}>
@@ -583,27 +630,44 @@ function NewReqModal({onClose}){
         </div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
           <div style={{gridColumn:"span 2"}}>
-            <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>Серийный номер SN</label>
-            <input style={{...S.input,width:"100%",boxSizing:"border-box"}} placeholder="Введите SN для автозаполнения…" value={sn} onChange={e=>setSN(e.target.value)}/>
+            <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>Серийный номер SN <span style={{color:"#ef4444"}}>*</span></label>
+            <input style={{...S.input,width:"100%",boxSizing:"border-box",borderColor:reqBorder("sn")}} placeholder="Введите SN для автозаполнения…" value={sn} onChange={e=>{setSN(e.target.value);clrErr("sn");}}/>
+            <Err f="sn"/>
           </div>
           {found&&<div style={{background:"#eff6ff",borderRadius:8,padding:10,gridColumn:"span 2",border:"1px solid #bfdbfe"}}>
             <div style={{fontSize:12,fontWeight:600,color:"#1d4ed8",marginBottom:3}}>✅ Прибор найден в реестре</div>
             <div style={{fontSize:12,color:"#334155"}}>{found.model} · {found.lpu} · {found.city} · {found.region}</div>
           </div>}
-          {["Вид работ","Бюджет","Заказчик","Город","ТМ","Регион","ЛПУ","Основание","Инженер"].map(f=>(
-            <div key={f}>
-              <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>{f}</label>
-              <input style={{...S.input,width:"100%",boxSizing:"border-box"}} placeholder={found&&f==="ЛПУ"?found.lpu:""}/>
+          <div>
+            <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>Вид работ <span style={{color:"#ef4444"}}>*</span></label>
+            <select style={{...S.select,width:"100%",boxSizing:"border-box",borderColor:reqBorder("wt")}} value={wt} onChange={e=>{setWt(e.target.value);clrErr("wt");}}>
+              <option value="">— Выберите —</option>
+              {wts.map(w=><option key={w} value={w}>{w}</option>)}
+            </select>
+            <Err f="wt"/>
+          </div>
+          <div>
+            <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>Бюджет <span style={{color:"#ef4444"}}>*</span></label>
+            <select style={{...S.select,width:"100%",boxSizing:"border-box",borderColor:reqBorder("budget")}} value={budget} onChange={e=>{setBudget(e.target.value);clrErr("budget");}}>
+              <option value="">— Выберите —</option>
+              {budgets.map(b=><option key={b} value={b}>{b}</option>)}
+            </select>
+            <Err f="budget"/>
+          </div>
+          {[["Заказчик",customer,setCustomer],["Город",custCity,setCustCity],["ТМ",tm,setTm],["Регион",region,setRegion],["ЛПУ",lpu,setLpu],["Основание",basis,setBasis],["Инженер",engineer,setEngineer]].map(([lbl,val,setter])=>(
+            <div key={lbl}>
+              <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>{lbl}</label>
+              <input style={{...S.input,width:"100%",boxSizing:"border-box"}} value={val} onChange={e=>setter(e.target.value)}/>
             </div>
           ))}
           <div style={{gridColumn:"span 2"}}>
             <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>Комментарий</label>
-            <textarea style={{...S.input,width:"100%",boxSizing:"border-box",height:65,resize:"vertical"}}/>
+            <textarea style={{...S.input,width:"100%",boxSizing:"border-box",height:65,resize:"vertical"}} value={comment} onChange={e=>setComment(e.target.value)}/>
           </div>
         </div>
         <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:18}}>
           <Btn onClick={onClose}>Отмена</Btn>
-          <Btn primary onClick={onClose}>✅ Создать заявку</Btn>
+          <Btn primary onClick={submit}>✅ Создать заявку</Btn>
         </div>
       </div>
     </div>
@@ -1187,12 +1251,12 @@ function Documents(){
 
 // ─── ANALYTICS ────────────────────────────────────────────────────────────────
 
-function Analytics(){
+function Analytics({requests}){
   const[regF,setRegF]=useState("Все");
   const[engF,setEngF]=useState("Все");
   const[cSearch,setCSearch]=useState("");
-  const regions=["Все",...Array.from(new Set(REQUESTS.map(r=>r.region)))];
-  const filtered=REQUESTS.filter(r=>(regF==="Все"||r.region===regF)&&(engF==="Все"||(r.engineer||"").includes(engF.split(" ")[0])));
+  const regions=["Все",...Array.from(new Set(requests.map(r=>r.region)))];
+  const filtered=requests.filter(r=>(regF==="Все"||r.region===regF)&&(engF==="Все"||(r.engineer||"").includes(engF.split(" ")[0])));
   const total=filtered.length;
   const repRate=Math.round((filtered.filter(r=>r.repeated).length/Math.max(total,1))*100);
   const avgD=Math.round(filtered.filter(r=>r.daysDepart).reduce((a,r)=>a+(r.daysDepart||0),0)/Math.max(filtered.filter(r=>r.daysDepart).length,1));
@@ -1206,7 +1270,7 @@ function Analytics(){
   const maxE=Math.max(...Object.values(eC),1);
   const maxR=Math.max(...Object.values(rC),1);
   const wtL={И:"Инсталляция",Д:"Диагностика",ТО:"ТО",Р:"Ремонт",ОБ:"Обучение",З:"Звонок",ДИ:"Демонтаж"};
-  const cMatches=cSearch.length>1?REQUESTS.filter(r=>r.comment.toLowerCase().includes(cSearch.toLowerCase())):[];
+  const cMatches=cSearch.length>1?requests.filter(r=>r.comment.toLowerCase().includes(cSearch.toLowerCase())):[];
   return(
     <div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
@@ -1323,10 +1387,12 @@ function Analytics(){
 
 function App(){
   const[page,setPage]=useState("dashboard");
+  const[reqList,setReqList]=useState(REQUESTS);
+  const addReq=req=>setReqList(p=>[req,...p]);
   const cur=NAV.find(n=>n.id===page);
   const pages={
-    dashboard:<Dashboard setPage={setPage}/>,
-    requests:<Requests/>,
+    dashboard:<Dashboard setPage={setPage} requests={reqList}/>,
+    requests:<Requests requests={reqList} addRequest={addReq}/>,
     equipment:<Equipment/>,
     calendar:<Calendar/>,
     duty:<Duty/>,
@@ -1334,7 +1400,7 @@ function App(){
     spareparts:<SpareParts/>,
     instructions:<Instructions/>,
     documents:<Documents/>,
-    analytics:<Analytics/>,
+    analytics:<Analytics requests={reqList}/>,
   };
   return(
     <div style={S.app}>
