@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>МедСервис — Система управления сервисным отделом</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:#f8fafc;color:#1e293b;overflow:hidden;height:100vh}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:#f1f5f9}
+  ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+  ::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const{useState,useEffect}=React;
+
+// ─── MOCK DATA ────────────────────────────────────────────────────────────────
+
+const ENGINEERS=[
+  {id:1,name:"Калинин Андрей Викторович",short:"Калинин А.В.",skills:["Maglumi","BD Bactec","Phoenix"],region:"Москва / ЦФО",city:"Москва",load:87,available:"30 мар"},
+  {id:2,name:"Петров Сергей Николаевич",short:"Петров С.Н.",skills:["CFX96","Evolis","PrepStain","PrepMate"],region:"СЗФО",city:"Санкт-Петербург",load:62,available:"28 мар"},
+  {id:3,name:"Морозов Дмитрий Александрович",short:"Морозов Д.А.",skills:["IH-500","IH-1000","VIIT","Adagio"],region:"УФО",city:"Екатеринбург",load:45,available:"27 мар"},
+  {id:4,name:"Иванова Наталья Сергеевна",short:"Иванова Н.С.",skills:["Maglumi","LTS-3000B","MediMix"],region:"ЮФО / СКФО",city:"Ростов-на-Дону",load:71,available:"1 апр"},
+  {id:5,name:"Соколов Игорь Петрович",short:"Соколов И.П.",skills:["BD Bactec","Phoenix","CFX96"],region:"ДФО",city:"Владивосток",load:55,available:"29 мар"},
+  {id:6,name:"Волков Евгений Игоревич",short:"Волков Е.И.",skills:["PrepStain","FocalPoint","Evolis"],region:"СФО",city:"Абакан",load:38,available:"27 мар"},
+  {id:7,name:"Козлова Елена Михайловна",short:"Козлова Е.М.",skills:["Maglumi","VIIT","IH-1000"],region:"ПФО",city:"Альметьевск",load:60,available:"2 апр"},
+  {id:8,name:"Захаров Виталий Олегович",short:"Захаров В.О.",skills:["LTS-3000B","Adagio","MediMix","PW40"],region:"СФО / Сибирь",city:"Кызыл",load:30,available:"27 мар"},
+  {id:9,name:"Тихомиров Павел Романович",short:"Тихомиров П.Р.",skills:["BD Bactec","Maglumi","NX500i"],region:"ЦФО / Калуга",city:"Калуга",load:50,available:"28 мар"},
+];
+
+const EQUIPMENT=[
+  {id:1,model:"Maglumi 800",sn:"MG8-20341",region:"ЦФО",city:"Москва",lpu:"ГБУЗ ГКБ №67",installed:"2021-03-15",contract:"ДГ-2021-034",halfYearTO:"2023-09-10",yearTO:"2023-03-10",nextHalfTO:"2024-03-10",nextYearTO:"2024-03-10",sw:"v3.2.1",overdue:true},
+  {id:2,model:"Maglumi X3",sn:"MX3-10892",region:"СЗФО",city:"Санкт-Петербург",lpu:"ФГБУ НМИЦ онкологии",installed:"2022-07-20",contract:"КД-2022-178",halfYearTO:"2023-12-05",yearTO:"2023-07-05",nextHalfTO:"2024-06-05",nextYearTO:"2024-07-05",sw:"v2.0.5",overdue:false},
+  {id:3,model:"Bactec MGIT 960",sn:"BM-960-4421",region:"УФО",city:"Екатеринбург",lpu:"ГБУЗ СО ОЦПБС",installed:"2020-11-02",contract:"ГК-2020-091",halfYearTO:"2024-01-15",yearTO:"2023-11-15",nextHalfTO:"2024-07-15",nextYearTO:"2024-11-15",sw:"v4.0.0",overdue:false},
+  {id:4,model:"BD Phoenix",sn:"PHX-2201-B",region:"ЮФО",city:"Ростов-на-Дону",lpu:"ГБУЗ РО РОКБ",installed:"2021-06-10",contract:"ДП-2021-055",halfYearTO:"2023-11-20",yearTO:"2023-06-20",nextHalfTO:"2024-05-20",nextYearTO:"2024-06-20",sw:"v5.1.2",overdue:true},
+  {id:5,model:"CFX96",sn:"CFX-96-3310",region:"ДФО",city:"Владивосток",lpu:"КГБУЗ ПКБ №1",installed:"2022-01-25",contract:"КГ-2022-011",halfYearTO:"2024-01-25",yearTO:"2023-12-25",nextHalfTO:"2024-07-25",nextYearTO:"2024-12-25",sw:"v3.1",overdue:false},
+  {id:6,model:"Evolis",sn:"EV-5502-P",region:"СФО",city:"Абакан",lpu:"ГБУ РХ РККД",installed:"2020-08-14",contract:"СД-2020-067",halfYearTO:"2023-08-14",yearTO:"2023-02-14",nextHalfTO:"2024-02-14",nextYearTO:"2024-08-14",sw:"v1.8",overdue:true},
+  {id:7,model:"PrepStain",sn:"PS-1101-A",region:"ПФО",city:"Альметьевск",lpu:"ГАУЗ РТ РКБ",installed:"2021-09-30",contract:"ПФ-2021-120",halfYearTO:"2024-02-28",yearTO:"2023-09-30",nextHalfTO:"2024-09-30",nextYearTO:"2024-09-30",sw:"v2.5",overdue:false},
+  {id:8,model:"IH-500",sn:"IH500-7703",region:"ЦФО",city:"Калуга",lpu:"ГБУЗ КО КОБ",installed:"2022-04-12",contract:"ЦФ-2022-044",halfYearTO:"2024-03-01",yearTO:"2024-04-12",nextHalfTO:"2024-10-12",nextYearTO:"2025-04-12",sw:"v1.2.3",overdue:false},
+  {id:9,model:"Maglumi 2000P",sn:"M2P-33801",region:"СФО",city:"Кызыл",lpu:"ГБУЗ РТ РБ №1",installed:"2020-05-20",contract:"СФ-2020-038",halfYearTO:"2023-05-20",yearTO:"2023-05-20",nextHalfTO:"2023-11-20",nextYearTO:"2024-05-20",sw:"v4.1.0",overdue:true},
+  {id:10,model:"LTS-3000B",sn:"LTS-3B-9901",region:"СКФО",city:"Астрахань",lpu:"ГБУЗ АО АМОКБ",installed:"2021-12-01",contract:"ЮФ-2021-099",halfYearTO:"2024-06-01",yearTO:"2024-12-01",nextHalfTO:"2024-06-01",nextYearTO:"2024-12-01",sw:"v2.0",overdue:false},
+  {id:11,model:"VIIT",sn:"VIIT-4401",region:"ДФО",city:"Владивосток",lpu:"КГБУЗ КККОД",installed:"2022-02-18",contract:"ДФ-2022-022",halfYearTO:"2024-02-18",yearTO:"2023-08-18",nextHalfTO:"2024-08-18",nextYearTO:"2025-02-18",sw:"v3.0",overdue:false},
+  {id:12,model:"Adagio",sn:"AD-2202-X",region:"УФО",city:"Курган",lpu:"ГБУЗ ТО ОКБ №2",installed:"2021-07-05",contract:"УФ-2021-071",halfYearTO:"2023-07-05",yearTO:"2023-01-05",nextHalfTO:"2024-01-05",nextYearTO:"2024-07-05",sw:"v1.5",overdue:true},
+  {id:13,model:"FocalPoint",sn:"FP-6601-S",region:"ЦФО",city:"Москва",lpu:"ФГБУ НМИЦ акушерства",installed:"2023-01-10",contract:"ЦФ-2023-001",halfYearTO:"2024-01-10",yearTO:"2024-01-10",nextHalfTO:"2024-07-10",nextYearTO:"2025-01-10",sw:"v2.1",overdue:false},
+  {id:14,model:"NX500i",sn:"NX5-8801",region:"УФО",city:"Ханты-Мансийск",lpu:"ГБУЗ ХМАО ОКД",installed:"2022-09-15",contract:"УФ-2022-095",halfYearTO:"2024-03-15",yearTO:"2023-09-15",nextHalfTO:"2024-09-15",nextYearTO:"2025-09-15",sw:"v1.0.2",overdue:false},
+  {id:15,model:"Bactec 9050",sn:"B9050-1102",region:"СЗФО",city:"Санкт-Петербург",lpu:"СПб ГБУЗ ГМПБ №2",installed:"2019-11-20",contract:"СЗ-2019-111",halfYearTO:"2023-05-20",yearTO:"2023-11-20",nextHalfTO:"2023-11-20",nextYearTO:"2024-11-20",sw:"v3.5",overdue:true},
+  {id:16,model:"PW40",sn:"PW40-3301",region:"СФО",city:"Абакан",lpu:"ГБУЗ РХ РКБ",installed:"2021-04-22",contract:"СФ-2021-042",halfYearTO:"2024-04-22",yearTO:"2023-10-22",nextHalfTO:"2024-04-22",nextYearTO:"2024-10-22",sw:"v1.1",overdue:false},
+  {id:17,model:"PrepMate",sn:"PM-5501-B",region:"ЦФО",city:"Москва",lpu:"ГБУЗ МГОНД №62",installed:"2022-06-01",contract:"ЦФ-2022-060",halfYearTO:"2024-06-01",yearTO:"2023-12-01",nextHalfTO:"2024-12-01",nextYearTO:"2025-06-01",sw:"v2.3",overdue:false},
+  {id:18,model:"IH-1000",sn:"IH1K-2201",region:"ЮФО",city:"Симферополь",lpu:"ГБУЗ РК РКОКД",installed:"2022-03-07",contract:"ЮФ-2022-031",halfYearTO:"2024-03-07",yearTO:"2023-09-07",nextHalfTO:"2024-09-07",nextYearTO:"2025-03-07",sw:"v3.2",overdue:false},
+];
+
+const REQUESTS=[
+  {id:"СЗ-2024-001",ax:"AX-4421",date:"2024-01-08",status:"Завершена",workType:"ТО",budget:"Гарантия",equipment:"Maglumi 800",sn:"MG8-20341",customer:"ООО МедТехПоставка",custCity:"Москва",tm:"Рогов А.В.",region:"ЦФО",lpu:"ГБУЗ ГКБ №67",lpuCity:"Москва",basis:"Договор ДГ-2021-034",engineer:"Калинин А.В.",departDate:"2024-01-10",doneDate:"2024-01-12",daysDepart:2,daysWork:3,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:12500,comment:"Проведено плановое ТО. Замена фильтров. Калибровка. Замечаний нет.",defect:null,docs:3},
+  {id:"СЗ-2024-002",ax:"AX-4445",date:"2024-01-15",status:"В работе",workType:"Р",budget:"Платный",equipment:"Maglumi X3",sn:"MX3-10892",customer:"ООО ЛабСервис",custCity:"СПб",tm:"Назарова С.К.",region:"СЗФО",lpu:"ФГБУ НМИЦ онкологии",lpuCity:"Санкт-Петербург",basis:"КД-2022-178",engineer:"Петров С.Н.",departDate:"2024-01-20",doneDate:null,daysDepart:5,daysWork:null,repeated:true,hasKP:true,hasZCH:true,contractSum:185000,travelCost:22000,comment:"Повторный ремонт. Отказ модуля детектора. Ожидаем ЗЧ из склада.",defect:"ДВ-2024-002",docs:5},
+  {id:"СЗ-2024-003",ax:"TG-1102",date:"2024-01-18",status:"Ожидает ЗЧ",workType:"Д",budget:"Гарантия",equipment:"BD Phoenix",sn:"PHX-2201-B",customer:"АО МедТехно",custCity:"Ростов",tm:"Семёнов Г.П.",region:"ЮФО",lpu:"ГБУЗ РО РОКБ",lpuCity:"Ростов-на-Дону",basis:"ДП-2021-055",engineer:"Иванова Н.С.",departDate:"2024-01-22",doneDate:null,daysDepart:4,daysWork:null,repeated:false,hasKP:false,hasZCH:true,contractSum:0,travelCost:18500,comment:"Диагностика инкубатора. Выявлена неисправность нагревательного элемента. Заказаны ЗЧ.",defect:"ДВ-2024-003",docs:2},
+  {id:"СЗ-2024-004",ax:"AX-4512",date:"2024-01-22",status:"Новая",workType:"И",budget:"Платный",equipment:"CFX96",sn:"CFX-96-3310",customer:"ООО БиоМед Восток",custCity:"Влад-к",tm:"Ким И.С.",region:"ДФО",lpu:"КГБУЗ ПКБ №1",lpuCity:"Владивосток",basis:"КГ-2022-011",engineer:null,departDate:null,doneDate:null,daysDepart:null,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:95000,travelCost:0,comment:"Инсталляция нового прибора CFX96. Необходимо согласовать дату выезда.",defect:null,docs:1},
+  {id:"СЗ-2024-005",ax:"AX-4530",date:"2024-01-25",status:"Просрочена",workType:"ТО",budget:"Гарантия",equipment:"Evolis",sn:"EV-5502-P",customer:"ГУП МедТехника",custCity:"Абакан",tm:"Белова Т.Н.",region:"СФО",lpu:"ГБУ РХ РККД",lpuCity:"Абакан",basis:"СД-2020-067",engineer:"Волков Е.И.",departDate:"2024-02-05",doneDate:null,daysDepart:11,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:28000,comment:"ТО просрочено на 45 дней. Инженер назначен, выезд задерживается из-за логистики.",defect:null,docs:0},
+  {id:"СЗ-2024-006",ax:"TG-1188",date:"2024-02-01",status:"Ожидает выезда",workType:"Р",budget:"Платный",equipment:"Bactec MGIT 960",sn:"BM-960-4421",customer:"ООО МедТехПоставка",custCity:"Екатеринбург",tm:"Ломов К.В.",region:"УФО",lpu:"ГБУЗ СО ОЦПБС",lpuCity:"Екатеринбург",basis:"ГК-2020-091",engineer:"Морозов Д.А.",departDate:"2024-02-10",doneDate:null,daysDepart:9,daysWork:null,repeated:false,hasKP:true,hasZCH:false,contractSum:220000,travelCost:15000,comment:"Ремонт системы инкубации. Получено согласование. Ожидаем выезда инженера.",defect:null,docs:4},
+  {id:"СЗ-2024-007",ax:"AX-4601",date:"2024-02-05",status:"Назначена",workType:"ОБ",budget:"Коммерция",equipment:"PrepStain",sn:"PS-1101-A",customer:"ЧУЗ ЦКБ РЖД",custCity:"Альметьевск",tm:"Фатеева О.Д.",region:"ПФО",lpu:"ГАУЗ РТ РКБ",lpuCity:"Альметьевск",basis:"ПФ-2021-120",engineer:"Козлова Е.М.",departDate:"2024-02-14",doneDate:null,daysDepart:9,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:45000,travelCost:21000,comment:"Обучение персонала работе на PrepStain. Группа 5 человек.",defect:null,docs:2},
+  {id:"СЗ-2024-008",ax:"AX-4622",date:"2024-02-08",status:"Без основания",workType:"Д",budget:"Гарантия",equipment:"IH-500",sn:"IH500-7703",customer:"ГБУЗ КО КОБ",custCity:"Калуга",tm:"Рогов А.В.",region:"ЦФО",lpu:"ГБУЗ КО КОБ",lpuCity:"Калуга",basis:null,engineer:"Тихомиров П.Р.",departDate:"2024-02-12",doneDate:"2024-02-13",daysDepart:4,daysWork:1,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:8000,comment:"Диагностика без оформленного основания. Необходимо запросить договор или письмо.",defect:null,docs:1},
+  {id:"СЗ-2024-009",ax:"TG-1210",date:"2024-02-10",status:"В работе",workType:"Р",budget:"Платный",equipment:"Maglumi 2000P",sn:"M2P-33801",customer:"ООО ТываМедТех",custCity:"Кызыл",tm:"Лебедев Н.П.",region:"СФО",lpu:"ГБУЗ РТ РБ №1",lpuCity:"Кызыл",basis:"СФ-2020-038",engineer:"Захаров В.О.",departDate:"2024-02-15",doneDate:null,daysDepart:5,daysWork:null,repeated:true,hasKP:true,hasZCH:true,contractSum:340000,travelCost:45000,comment:"Повторный ремонт фотометрического модуля. Заказаны ЗЧ. Высокая стоимость командировки.",defect:"ДВ-2024-009",docs:3},
+  {id:"СЗ-2024-010",ax:"AX-4700",date:"2024-02-14",status:"Завершена",workType:"ТО",budget:"Гарантия",equipment:"LTS-3000B",sn:"LTS-3B-9901",customer:"ООО АстраМед",custCity:"Астрахань",tm:"Семёнов Г.П.",region:"ЮФО",lpu:"ГБУЗ АО АМОКБ",lpuCity:"Астрахань",basis:"ЮФ-2021-099",engineer:"Иванова Н.С.",departDate:"2024-02-18",doneDate:"2024-02-20",daysDepart:4,daysWork:2,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:19500,comment:"ТО выполнено в срок. Замена расходников. Документация подписана.",defect:null,docs:3},
+  {id:"СЗ-2024-011",ax:"AX-4715",date:"2024-02-18",status:"Ожидает согласования",workType:"Р",budget:"Платный",equipment:"VIIT",sn:"VIIT-4401",customer:"ООО БиоМед Восток",custCity:"Влад-к",tm:"Ким И.С.",region:"ДФО",lpu:"КГБУЗ КККОД",lpuCity:"Владивосток",basis:"ДФ-2022-022",engineer:"Соколов И.П.",departDate:null,doneDate:null,daysDepart:null,daysWork:null,repeated:false,hasKP:true,hasZCH:false,contractSum:178000,travelCost:38000,comment:"Ожидание согласования КП заказчиком. КП направлено 20.02.2024.",defect:null,docs:2},
+  {id:"СЗ-2024-012",ax:"TG-1290",date:"2024-02-20",status:"Новая",workType:"Д",budget:"Гарантия",equipment:"Adagio",sn:"AD-2202-X",customer:"ГБУЗ ТО ОКБ",custCity:"Курган",tm:"Ломов К.В.",region:"УФО",lpu:"ГБУЗ ТО ОКБ №2",lpuCity:"Курган",basis:"УФ-2021-071",engineer:null,departDate:null,doneDate:null,daysDepart:null,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:0,comment:"Обращение: прибор не запускается. Нет назначенного инженера.",defect:null,docs:0},
+  {id:"СЗ-2024-013",ax:"AX-4801",date:"2024-02-22",status:"В работе",workType:"И",budget:"Платный",equipment:"FocalPoint",sn:"FP-6601-S",customer:"ООО МедТехПоставка",custCity:"Москва",tm:"Рогов А.В.",region:"ЦФО",lpu:"ФГБУ НМИЦ акушерства",lpuCity:"Москва",basis:"ЦФ-2023-001",engineer:"Калинин А.В.",departDate:"2024-02-26",doneDate:null,daysDepart:4,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:125000,travelCost:0,comment:"Инсталляция FocalPoint. Монтаж и подключение выполнены. Валидация в процессе.",defect:null,docs:4},
+  {id:"СЗ-2024-014",ax:"AX-4820",date:"2024-02-25",status:"Ожидает ЗЧ",workType:"Р",budget:"Платный",equipment:"NX500i",sn:"NX5-8801",customer:"ГБУЗ ХМАО ОКД",custCity:"Х-Мансийск",tm:"Ломов К.В.",region:"УФО",lpu:"ГБУЗ ХМАО ОКД",lpuCity:"Ханты-Мансийск",basis:"УФ-2022-095",engineer:"Морозов Д.А.",departDate:"2024-03-05",doneDate:null,daysDepart:8,daysWork:null,repeated:false,hasKP:true,hasZCH:true,contractSum:290000,travelCost:42000,comment:"Ремонт: замена лазерного блока. ЗЧ заказаны, ожидаем 2 недели.",defect:"ДВ-2024-014",docs:3},
+  {id:"СЗ-2024-015",ax:"TG-1350",date:"2024-03-01",status:"Назначена",workType:"ТО",budget:"Гарантия",equipment:"Bactec 9050",sn:"B9050-1102",customer:"ООО ЛабСервис",custCity:"СПб",tm:"Назарова С.К.",region:"СЗФО",lpu:"СПб ГБУЗ ГМПБ №2",lpuCity:"Санкт-Петербург",basis:"СЗ-2019-111",engineer:"Петров С.Н.",departDate:"2024-03-10",doneDate:null,daysDepart:9,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:11000,comment:"Плановое годовое ТО. Назначен инженер, выезд подтверждён.",defect:null,docs:2},
+  {id:"СЗ-2024-016",ax:"AX-4901",date:"2024-03-05",status:"Просрочена",workType:"Д",budget:"Коммерция",equipment:"Maglumi X3",sn:"MX3-10892",customer:"ООО ЛабСервис",custCity:"СПб",tm:"Назарова С.К.",region:"СЗФО",lpu:"ФГБУ НМИЦ онкологии",lpuCity:"Санкт-Петербург",basis:"КД-2022-178",engineer:"Петров С.Н.",departDate:"2024-03-08",doneDate:null,daysDepart:3,daysWork:null,repeated:true,hasKP:false,hasZCH:false,contractSum:0,travelCost:12000,comment:"Повторная диагностика после ремонта (СЗ-2024-002). Не устранена ошибка E-47.",defect:null,docs:1},
+  {id:"СЗ-2024-017",ax:"AX-4930",date:"2024-03-08",status:"В работе",workType:"З",budget:"Гарантия",equipment:"PrepMate",sn:"PM-5501-B",customer:"ООО МедТехПоставка",custCity:"Москва",tm:"Рогов А.В.",region:"ЦФО",lpu:"ГБУЗ МГОНД №62",lpuCity:"Москва",basis:"ЦФ-2022-060",engineer:"Калинин А.В.",departDate:null,doneDate:null,daysDepart:null,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:0,comment:"Консультация по телефону: ошибка PM-E02. Удалённая диагностика.",defect:null,docs:0},
+  {id:"СЗ-2024-018",ax:"TG-1401",date:"2024-03-10",status:"Новая",workType:"Р",budget:"Платный",equipment:"IH-1000",sn:"IH1K-2201",customer:"ООО КрымМедТех",custCity:"Симферополь",tm:"Белова Т.Н.",region:"ЮФО",lpu:"ГБУЗ РК РКОКД",lpuCity:"Симферополь",basis:"ЮФ-2022-031",engineer:null,departDate:null,doneDate:null,daysDepart:null,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:0,comment:"Новая заявка на ремонт IH-1000. Ошибка сортировки. Инженер не назначен.",defect:null,docs:0},
+  {id:"СЗ-2024-019",ax:"AX-5001",date:"2024-03-12",status:"Завершена",workType:"ТО",budget:"Гарантия",equipment:"PW40",sn:"PW40-3301",customer:"ГУП МедТехника",custCity:"Абакан",tm:"Белова Т.Н.",region:"СФО",lpu:"ГБУЗ РХ РКБ",lpuCity:"Абакан",basis:"СФ-2021-042",engineer:"Захаров В.О.",departDate:"2024-03-14",doneDate:"2024-03-15",daysDepart:2,daysWork:1,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:9500,comment:"ТО выполнено. Промывка флюидики, замена фильтров. Акт подписан.",defect:null,docs:2},
+  {id:"СЗ-2024-020",ax:"TG-1445",date:"2024-03-15",status:"Ожидает выезда",workType:"Р",budget:"Платный",equipment:"Maglumi 800",sn:"MG8-20341",customer:"ООО МедТехПоставка",custCity:"Москва",tm:"Рогов А.В.",region:"ЦФО",lpu:"ГБУЗ ГКБ №67",lpuCity:"Москва",basis:"Договор ДГ-2021-034",engineer:"Калинин А.В.",departDate:"2024-03-25",doneDate:null,daysDepart:10,daysWork:null,repeated:true,hasKP:true,hasZCH:false,contractSum:155000,travelCost:0,comment:"Повторное обращение по Maglumi 800. Ошибка калибровки после ТО.",defect:null,docs:2},
+  {id:"СЗ-2024-021",ax:"AX-5050",date:"2024-03-18",status:"Новая",workType:"ДИ",budget:"Платный",equipment:"Bactec MGIT 960",sn:"BM-960-4421",customer:"ООО МедТехПоставка",custCity:"Екатеринбург",tm:"Ломов К.В.",region:"УФО",lpu:"ГБУЗ СО ОЦПБС",lpuCity:"Екатеринбург",basis:"ГК-2020-091",engineer:null,departDate:null,doneDate:null,daysDepart:null,daysWork:null,repeated:false,hasKP:false,hasZCH:false,contractSum:0,travelCost:0,comment:"Плановый демонтаж прибора. Инженер не назначен.",defect:null,docs:0},
+];
+
+const DEFECTS=[
+  {id:"ДВ-2024-001",date:"2024-01-20",city:"Санкт-Петербург",lpu:"ФГБУ НМИЦ онкологии",device:"Maglumi X3",sn:"MX3-10892",goal:"Ремонт детектора",price:87500,comment:"Замена фотоумножителя. Согласование получено.",status:"Согласование на ДВ получено",requestId:"СЗ-2024-002"},
+  {id:"ДВ-2024-002",date:"2024-01-22",city:"Санкт-Петербург",lpu:"ФГБУ НМИЦ онкологии",device:"Maglumi X3",sn:"MX3-10892",goal:"Замена кабельного жгута",price:23400,comment:"Доп. работы по ремонту детектора.",status:"Ожидание согласования ДВ",requestId:"СЗ-2024-002"},
+  {id:"ДВ-2024-003",date:"2024-01-25",city:"Ростов-на-Дону",lpu:"ГБУЗ РО РОКБ",device:"BD Phoenix",sn:"PHX-2201-B",goal:"Замена нагревателя инкубатора",price:44800,comment:"ЗЧ заказаны. Ожидаем поставку.",status:"Обратить внимание на комментарий",requestId:"СЗ-2024-003"},
+  {id:"ДВ-2024-004",date:"2024-02-05",city:"Кызыл",lpu:"ГБУЗ РТ РБ №1",device:"Maglumi 2000P",sn:"M2P-33801",goal:"Ремонт фотометрического модуля",price:128000,comment:"Высокая стоимость ЗЧ. Повторное обращение.",status:"Ожидание согласования ДВ",requestId:"СЗ-2024-009"},
+  {id:"ДВ-2024-005",date:"2024-02-12",city:"Ханты-Мансийск",lpu:"ГБУЗ ХМАО ОКД",device:"NX500i",sn:"NX5-8801",goal:"Замена лазерного блока",price:215000,comment:"Критичный компонент. Доставка 14 дней.",status:"Согласование на ДВ получено",requestId:"СЗ-2024-014"},
+  {id:"ДВ-2024-006",date:"2024-02-20",city:"Курган",lpu:"ГБУЗ ТО ОКБ №2",device:"Adagio",sn:"AD-2202-X",goal:"Диагностика блока питания",price:0,comment:"ДВ выставлена для диагностики. ЗЧ не определены.",status:"ДВ не актуальна",requestId:null},
+  {id:"ДВ-2024-007",date:"2024-03-01",city:"Абакан",lpu:"ГБУ РХ РККД",device:"Evolis",sn:"EV-5502-P",goal:"ТО просроченное, замена валиков",price:12800,comment:"Плановое ТО с заменой расходников.",status:"Отказ в согласовании ДВ",requestId:"СЗ-2024-005"},
+  {id:"ДВ-2024-008",date:"2024-03-10",city:"Владивосток",lpu:"КГБУЗ КККОД",device:"VIIT",sn:"VIIT-4401",goal:"Ремонт блока управления",price:91200,comment:"КП согласовано. Ожидание выезда.",status:"Согласование на ДВ получено",requestId:"СЗ-2024-011"},
+  {id:"ДВ-2024-009",date:"2024-03-15",city:"Москва",lpu:"ГБУЗ ГКБ №67",device:"Maglumi 800",sn:"MG8-20341",goal:"Повторный ремонт после ТО",price:54300,comment:"Требуется анализ причин повторного обращения.",status:"Обратить внимание на комментарий",requestId:"СЗ-2024-020"},
+];
+
+const SPARE_PARTS={
+  PrepStain:[
+    {cat:"PS-001-F",name:"Filter Assembly / Фильтр основной",price:8500,dbp:7200,gov:8500,priv:9200,d10:7650,d20:6800,actual:true},
+    {cat:"PS-002-R",name:"Roller Set / Комплект роликов",price:12400,dbp:10500,gov:12400,priv:13600,d10:11160,d20:9920,actual:true},
+    {cat:"PS-003-L",name:"Lamp UV 365nm / Лампа УФ",price:22000,dbp:18700,gov:22000,priv:24200,d10:19800,d20:17600,actual:true},
+    {cat:"PS-004-M",name:"Motor DC 12V / Двигатель постоянного тока",price:34500,dbp:29300,gov:34500,priv:37900,d10:31050,d20:27600,actual:true},
+    {cat:"PS-005-B",name:"Buffer Tray / Ванна буферная",price:5600,dbp:4750,gov:5600,priv:6100,d10:5040,d20:4480,actual:false},
+    {cat:"PS-006-C",name:"Control Board / Плата управления",price:78000,dbp:66300,gov:78000,priv:85800,d10:70200,d20:62400,actual:true},
+  ],
+  PrepMate:[
+    {cat:"PM-001-V",name:"Valve solenoid / Клапан соленоидный",price:9800,dbp:8330,gov:9800,priv:10780,d10:8820,d20:7840,actual:true},
+    {cat:"PM-002-P",name:"Pump peristaltic / Насос перистальтический",price:45000,dbp:38250,gov:45000,priv:49500,d10:40500,d20:36000,actual:true},
+    {cat:"PM-003-T",name:"Tube manifold / Трубка манифольдная",price:3200,dbp:2720,gov:3200,priv:3520,d10:2880,d20:2560,actual:true},
+    {cat:"PM-004-S",name:"Sensor level / Датчик уровня",price:11200,dbp:9520,gov:11200,priv:12320,d10:10080,d20:8960,actual:true},
+    {cat:"PM-005-N",name:"Needle assembly / Игольный блок",price:18700,dbp:15895,gov:18700,priv:20570,d10:16830,d20:14960,actual:false},
+  ],
+  FocalPoint:[
+    {cat:"FP-001-L",name:"Laser module 532nm / Лазерный модуль",price:185000,dbp:157250,gov:185000,priv:203500,d10:166500,d20:148000,actual:true},
+    {cat:"FP-002-C",name:"Camera CCD / Камера ПЗС",price:92000,dbp:78200,gov:92000,priv:101200,d10:82800,d20:73600,actual:true},
+    {cat:"FP-003-O",name:"Objective lens / Объектив",price:67500,dbp:57375,gov:67500,priv:74250,d10:60750,d20:54000,actual:true},
+    {cat:"FP-004-S",name:"Stage motor / Двигатель предметного столика",price:38400,dbp:32640,gov:38400,priv:42240,d10:34560,d20:30720,actual:true},
+    {cat:"FP-005-F",name:"Filter wheel assembly / Блок фильтров",price:54200,dbp:46070,gov:54200,priv:59620,d10:48780,d20:43360,actual:true},
+    {cat:"FP-006-P",name:"Power supply 24V / Блок питания",price:28900,dbp:24565,gov:28900,priv:31790,d10:26010,d20:23120,actual:false},
+  ],
+};
+
+const INSTRUCTIONS=[
+  {id:1,type:"Maglumi",name:"Руководство по эксплуатации Maglumi 800/X3",comment:"Актуальная версия для v3.x",version:"3.2"},
+  {id:2,type:"Maglumi",name:"Инструкция по ТО Maglumi 2000P",comment:"Полугодовое и годовое ТО",version:"2.1"},
+  {id:3,type:"BD Bactec",name:"Сервисное руководство BACTEC MGIT 960",comment:"Официальный сервисный мануал BD",version:"4.0"},
+  {id:4,type:"BD Bactec",name:"Руководство BACTEC 9050 Quick Reference",comment:"Краткое руководство для полевого инженера",version:"2.0"},
+  {id:5,type:"BD Phoenix",name:"Phoenix Service Manual Rev.C",comment:"Обновлена схема инкубатора",version:"C"},
+  {id:6,type:"CFX96",name:"CFX96 Installation & Service Guide",comment:"Пошаговая инсталляция и настройка",version:"1.5"},
+  {id:7,type:"PrepStain",name:"PrepStain Сервисная инструкция v2.5",comment:"Включает карту неисправностей",version:"2.5"},
+  {id:8,type:"PrepMate",name:"PrepMate Service Manual",comment:"Флюидика и замена насоса",version:"1.8"},
+  {id:9,type:"FocalPoint",name:"FocalPoint GS Service Manual",comment:"Лазерный блок, выравнивание",version:"2.0"},
+  {id:10,type:"IH-500/1000",name:"IH-500/1000 Техническое руководство",comment:"Совместное руководство для обеих моделей",version:"3.1"},
+  {id:11,type:"VIIT",name:"VIIT Методичка по настройке",comment:"Настройка и калибровка VIIT",version:"1.0"},
+  {id:12,type:"Adagio",name:"Adagio Service Guide",comment:"Диагностика ошибок питания",version:"1.2"},
+  {id:13,type:"LTS-3000B",name:"LTS-3000B Инструкция по ТО",comment:"Плановое ТО и смазка",version:"2.0"},
+  {id:14,type:"NX500i",name:"NX500i Laser Cytometer Manual",comment:"Замена лазера и юстировка",version:"1.0"},
+  {id:15,type:"Evolis",name:"Evolis Сервисное руководство",comment:"Замена ламп и валиков",version:"1.9"},
+];
+
+const FAULT_MAP=[
+  {block:"Оптический блок",fault:"Ошибка E-47 — низкий сигнал детектора",instruction:"Руководство по эксплуатации Maglumi 800/X3",parts:"PS-006-C, FP-002-C",type:"Maglumi"},
+  {block:"Инкубатор",fault:"Температурная нестабильность >0.5°C",instruction:"Phoenix Service Manual Rev.C",parts:"BD-012-H",type:"BD Phoenix"},
+  {block:"Флюидика",fault:"Клапан не открывается (PM-E02)",instruction:"PrepMate Service Manual",parts:"PM-001-V, PM-003-T",type:"PrepMate"},
+  {block:"Лазерный блок",fault:"Мощность лазера <80% нормы",instruction:"FocalPoint GS Service Manual",parts:"FP-001-L, FP-005-F",type:"FocalPoint"},
+  {block:"Роликовый механизм",fault:"Проскальзывание слайдов",instruction:"PrepStain Сервисная инструкция v2.5",parts:"PS-002-R, PS-004-M",type:"PrepStain"},
+  {block:"Блок питания",fault:"Не запускается, ошибка PWR-01",instruction:"Adagio Service Guide",parts:"FP-006-P",type:"Adagio"},
+  {block:"Сенсор уровня",fault:"Ложная ошибка переполнения",instruction:"PrepMate Service Manual",parts:"PM-004-S",type:"PrepMate"},
+  {block:"Объектив/фокус",fault:"Расфокусировка изображения",instruction:"FocalPoint GS Service Manual",parts:"FP-003-O, FP-004-S",type:"FocalPoint"},
+];
+
+const DUTIES=[
+  {id:1,period:"29–31 марта 2024",type:"Выходные",engineer:"Петров С.Н.",backup:"Морозов Д.А.",note:"Дежурство по СЗФО и ЦФО"},
+  {id:2,period:"05–07 апреля 2024",type:"Выходные",engineer:"Иванова Н.С.",backup:"Соколов И.П.",note:"ЮФО + ДФО"},
+  {id:3,period:"27–29 апреля 2024",type:"Выходные",engineer:"Захаров В.О.",backup:"Волков Е.И.",note:"СФО + Сибирь"},
+  {id:4,period:"1–3 мая 2024",type:"Праздник",engineer:"Калинин А.В.",backup:"Тихомиров П.Р.",note:"Праздники мая, ЦФО приоритет"},
+  {id:5,period:"9–12 мая 2024",type:"Праздник",engineer:"Морозов Д.А.",backup:null,note:"Инженер резерва не назначен"},
+  {id:6,period:"11–12 мая 2024",type:"Выходные",engineer:null,backup:null,note:"⚠ Дежурный не назначен"},
+  {id:7,period:"18–19 мая 2024",type:"Выходные",engineer:"Козлова Е.М.",backup:"Иванова Н.С.",note:"ПФО + ЮФО"},
+];
+
+const DOCS=[
+  {id:1,name:"Форма обращения СЗ-2024-002.pdf",type:"Форма обращения",request:"СЗ-2024-002",sn:"MX3-10892",date:"2024-01-15",author:"Петров С.Н.",size:"124 KB"},
+  {id:2,name:"Акт выполненных работ 001.pdf",type:"Сервисный акт",request:"СЗ-2024-001",sn:"MG8-20341",date:"2024-01-12",author:"Калинин А.В.",size:"240 KB"},
+  {id:3,name:"КП Maglumi X3 ремонт.xlsx",type:"Согласование",request:"СЗ-2024-002",sn:"MX3-10892",date:"2024-01-20",author:"Назарова С.К.",size:"88 KB"},
+  {id:4,name:"Фото детектора 01.jpg",type:"Фото",request:"СЗ-2024-002",sn:"MX3-10892",date:"2024-01-22",author:"Петров С.Н.",size:"2.1 MB"},
+  {id:5,name:"Договор ДГ-2021-034.pdf",type:"Договор",request:"СЗ-2024-001",sn:"MG8-20341",date:"2021-03-15",author:"Рогов А.В.",size:"412 KB"},
+  {id:6,name:"Отчёт инженера Phoenix диагностика.docx",type:"Отчёт инженера",request:"СЗ-2024-003",sn:"PHX-2201-B",date:"2024-01-25",author:"Иванова Н.С.",size:"178 KB"},
+  {id:7,name:"Акт установки FocalPoint.pdf",type:"Сервисный акт",request:"СЗ-2024-013",sn:"FP-6601-S",date:"2024-02-28",author:"Калинин А.В.",size:"310 KB"},
+  {id:8,name:"Форма VIIT согласование.pdf",type:"Согласование",request:"СЗ-2024-011",sn:"VIIT-4401",date:"2024-02-20",author:"Ким И.С.",size:"195 KB"},
+  {id:9,name:"КП NX500i лазер.pdf",type:"Согласование",request:"СЗ-2024-014",sn:"NX5-8801",date:"2024-02-26",author:"Морозов Д.А.",size:"230 KB"},
+  {id:10,name:"Фото Maglumi 800 текущее.jpg",type:"Фото",request:"СЗ-2024-020",sn:"MG8-20341",date:"2024-03-15",author:"Калинин А.В.",size:"3.4 MB"},
+  {id:11,name:"Акт ТО Bactec 9050.pdf",type:"Сервисный акт",request:"СЗ-2024-015",sn:"B9050-1102",date:"2024-03-10",author:"Петров С.Н.",size:"280 KB"},
+  {id:12,name:"Договор СЗ-2019-111.pdf",type:"Договор",request:"СЗ-2024-015",sn:"B9050-1102",date:"2019-11-20",author:"Назарова С.К.",size:"390 KB"},
+];
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+const statusColor=s=>({Завершена:"#22c55e",Закрыта:"#6b7280",Новая:"#3b82f6","В работе":"#6366f1",Назначена:"#8b5cf6","Ожидает выезда":"#f59e0b","Ожидает ЗЧ":"#f97316","Ожидает согласования":"#eab308",Просрочена:"#ef4444","Повторный выезд":"#ec4899","Без основания":"#dc2626"}[s]||"#6b7280");
+const statusBg=s=>({Завершена:"#f0fdf4",Закрыта:"#f9fafb",Новая:"#eff6ff","В работе":"#eef2ff",Назначена:"#f5f3ff","Ожидает выезда":"#fffbeb","Ожидает ЗЧ":"#fff7ed","Ожидает согласования":"#fefce8",Просрочена:"#fef2f2","Повторный выезд":"#fdf2f8","Без основания":"#fef2f2"}[s]||"#f9fafb");
+const rowBg=s=>s==="Просрочена"?"#fff5f5":s==="Ожидает ЗЧ"||s==="Ожидает согласования"?"#fffbeb":s==="В работе"||s==="Назначена"?"#f8f9ff":s==="Завершена"||s==="Закрыта"?"#fafafa":"#ffffff";
+const wtColor=t=>({И:"#6366f1",Д:"#3b82f6",ТО:"#22c55e",Р:"#ef4444",ОБ:"#8b5cf6",З:"#6b7280",ДИ:"#f59e0b"}[t]||"#6b7280");
+const dvColor=s=>({Согласование_на_ДВ_получено:"#22c55e","Отказ в согласовании ДВ":"#ef4444","Ожидание согласования ДВ":"#f59e0b","Обратить внимание на комментарий":"#f97316","ДВ не актуальна":"#6b7280","Согласование на ДВ получено":"#22c55e"}[s]||"#6b7280");
+const fmt=n=>n?n.toLocaleString("ru-RU")+" ₽":"—";
+
+// ─── STYLE OBJECT ─────────────────────────────────────────────────────────────
+
+const S={
+  app:{display:"flex",height:"100vh",background:"#f8fafc",fontFamily:"Inter,system-ui,sans-serif",fontSize:14,color:"#1e293b",overflow:"hidden"},
+  sidebar:{width:220,background:"#fff",borderRight:"1px solid #e2e8f0",display:"flex",flexDirection:"column",flexShrink:0,overflowY:"auto"},
+  logo:{padding:"18px 18px 12px",borderBottom:"1px solid #e2e8f0"},
+  main:{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"},
+  header:{background:"#fff",borderBottom:"1px solid #e2e8f0",padding:"11px 22px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0},
+  content:{flex:1,overflowY:"auto",padding:22},
+  btn:{padding:"7px 13px",borderRadius:8,border:"1px solid #e2e8f0",cursor:"pointer",fontSize:13,fontWeight:500,display:"inline-flex",alignItems:"center",gap:5,background:"#f1f5f9",color:"#334155",transition:"all .15s"},
+  btnP:{background:"#1d4ed8",color:"#fff",border:"none"},
+  card:{background:"#fff",borderRadius:14,border:"1px solid #e2e8f0",padding:18},
+  badge:{display:"inline-flex",alignItems:"center",padding:"2px 8px",borderRadius:20,fontSize:11,fontWeight:600,whiteSpace:"nowrap"},
+  th:{padding:"8px 11px",background:"#f8fafc",color:"#475569",fontWeight:600,fontSize:11,textAlign:"left",borderBottom:"1px solid #e2e8f0",whiteSpace:"nowrap",position:"sticky",top:0,zIndex:2},
+  td:{padding:"8px 11px",borderBottom:"1px solid #f1f5f9",verticalAlign:"middle"},
+  input:{padding:"7px 11px",border:"1px solid #e2e8f0",borderRadius:8,fontSize:13,background:"#f8fafc",outline:"none",color:"#1e293b"},
+  select:{padding:"7px 11px",border:"1px solid #e2e8f0",borderRadius:8,fontSize:13,background:"#f8fafc",outline:"none",color:"#1e293b",cursor:"pointer"},
+  tab:{padding:"7px 14px",borderRadius:8,border:"none",cursor:"pointer",fontSize:13,fontWeight:500,background:"transparent",color:"#64748b"},
+  tabA:{background:"#eff6ff",color:"#1d4ed8"},
+  drawer:{position:"fixed",top:0,right:0,height:"100%",width:710,background:"#fff",boxShadow:"-4px 0 40px rgba(0,0,0,.12)",zIndex:900,display:"flex",flexDirection:"column",overflowY:"auto"},
+  modal:{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center"},
+  modalBox:{background:"#fff",borderRadius:16,padding:26,width:600,maxHeight:"85vh",overflowY:"auto",boxShadow:"0 20px 60px rgba(0,0,0,.2)"},
+};
+
+// ─── ATOMIC COMPONENTS ────────────────────────────────────────────────────────
+
+const Bdg=({label,color,bg})=><span style={{...S.badge,color:color||"#475569",background:bg||"#f1f5f9"}}>{label}</span>;
+const WTBdg=({t})=><span style={{...S.badge,background:wtColor(t)+"22",color:wtColor(t),border:`1px solid ${wtColor(t)}44`}}>{t}</span>;
+const StBdg=({s})=><span style={{...S.badge,background:statusBg(s),color:statusColor(s),border:`1px solid ${statusColor(s)}33`}}>{s}</span>;
+const Btn=({children,primary,danger,onClick,style})=><button style={{...S.btn,...(primary?S.btnP:{}),...(danger?{background:"#ef4444",color:"#fff",border:"none"}:{}),...style}} onClick={onClick}>{children}</button>;
+const Field=({label,value,hi,mono,warn})=><div><div style={{fontSize:11,color:"#94a3b8",marginBottom:3,fontWeight:500}}>{label}</div><div style={{fontSize:13,fontWeight:hi?600:400,color:warn?"#ef4444":hi?"#1d4ed8":"#1e293b",fontFamily:mono?"monospace":"inherit"}}>{value||"—"}</div></div>;
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+
+const NAV=[
+  {id:"dashboard",icon:"📊",label:"Дашборд"},
+  {id:"requests",icon:"📋",label:"Заявки"},
+  {id:"equipment",icon:"🔬",label:"Парк оборудования"},
+  {id:"calendar",icon:"📅",label:"График инженеров"},
+  {id:"duty",icon:"🔔",label:"Дежурства 24/7"},
+  {id:"defects",icon:"📝",label:"Дефектные ведомости"},
+  {id:"spareparts",icon:"🔧",label:"Запасные части"},
+  {id:"instructions",icon:"📚",label:"Инструкции и методички"},
+  {id:"documents",icon:"📁",label:"Документы"},
+  {id:"analytics",icon:"📈",label:"Аналитика"},
+];
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+
+function Dashboard({setPage}){
+  const open=REQUESTS.filter(r=>!["Завершена","Закрыта"].includes(r.status)).length;
+  const overdue=REQUESTS.filter(r=>r.status==="Просрочена").length;
+  const noEng=REQUESTS.filter(r=>!r.engineer).length;
+  const repeated=REQUESTS.filter(r=>r.repeated).length;
+  const overdTO=EQUIPMENT.filter(e=>e.overdue).length;
+  const wtC={};REQUESTS.forEach(r=>{wtC[r.workType]=(wtC[r.workType]||0)+1;});
+  const regC={};REQUESTS.forEach(r=>{regC[r.region]=(regC[r.region]||0)+1;});
+  const maxWT=Math.max(...Object.values(wtC));
+  const maxR=Math.max(...Object.values(regC));
+  const wtL={И:"Инсталляция",Д:"Диагностика",ТО:"Тех. обслуживание",Р:"Ремонт",ОБ:"Обучение",З:"Звонок",ДИ:"Демонтаж"};
+  const kpis=[
+    {label:"Открытые заявки",val:open,sub:"За текущий период",c:"#3b82f6",action:()=>setPage("requests")},
+    {label:"Просроченные выезды",val:overdue,sub:"Требуют срочных мер",c:"#ef4444",action:()=>setPage("requests")},
+    {label:"Заявки без инженера",val:noEng,sub:"Нужно назначить",c:"#f97316",action:()=>setPage("requests")},
+    {label:"Повторные выезды",val:repeated,sub:"По тем же приборам",c:"#ec4899",action:()=>setPage("requests")},
+    {label:"Просроченное ТО",val:overdTO,sub:"Нарушение регламента",c:"#dc2626",action:()=>setPage("equipment")},
+    {label:"Ближ. дежурств",val:DUTIES.length,sub:"На следующие 2 месяца",c:"#8b5cf6",action:()=>setPage("duty")},
+  ];
+  const attention=[
+    {icon:"🔴",txt:"5 заявок без назначенного инженера"},
+    {icon:"🟡",txt:"14 приборов с просроченным ТО"},
+    {icon:"🟠",txt:"3 повторных диагностики по Maglumi X3"},
+    {icon:"🔴",txt:"Калинин А.В. перегружен (87%)"},
+    {icon:"🟡",txt:"В Кургане 2 ремонта ожидают ЗЧ"},
+    {icon:"🔴",txt:"5 заявок без основания для работ"},
+    {icon:"🟠",txt:"Дежурный 11–12 мая не назначен"},
+  ];
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:18,flexWrap:"wrap",gap:10}}>
+        <div>
+          <div style={{fontSize:21,fontWeight:700,color:"#0f172a"}}>Дашборд сервиса</div>
+          <div style={{fontSize:12,color:"#64748b",marginTop:3}}>Операционная картина по заявкам, оборудованию и загрузке инженеров</div>
+        </div>
+        <div style={{display:"flex",gap:7}}>
+          <Btn primary onClick={()=>setPage("requests")}>+ Новая заявка</Btn>
+          <Btn onClick={()=>setPage("equipment")}>📂 Парк</Btn>
+          <Btn onClick={()=>setPage("calendar")}>👤 Инженеры</Btn>
+        </div>
+      </div>
+      {/* KPIs */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:10,marginBottom:18}}>
+        {kpis.map((k,i)=>(
+          <div key={i} style={{...S.card,borderLeft:`4px solid ${k.c}`,cursor:"pointer",padding:"14px 16px"}} onClick={k.action}>
+            <div style={{fontSize:26,fontWeight:700,color:k.c,lineHeight:1}}>{k.val}</div>
+            <div style={{fontSize:11,fontWeight:600,color:"#334155",marginTop:5}}>{k.label}</div>
+            <div style={{fontSize:11,color:"#94a3b8",marginTop:4}}>{k.sub}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14,marginBottom:14}}>
+        {/* Work types chart */}
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>Заявки по видам работ</div>
+          {Object.entries(wtC).map(([k,v])=>(
+            <div key={k} style={{display:"flex",alignItems:"center",gap:8,marginBottom:7}}>
+              <WTBdg t={k}/>
+              <div style={{flex:1,fontSize:11,color:"#64748b"}}>{wtL[k]||k}</div>
+              <div style={{flex:2,background:"#f1f5f9",borderRadius:4,height:7,overflow:"hidden"}}>
+                <div style={{width:`${(v/maxWT)*100}%`,height:"100%",background:wtColor(k),borderRadius:4}}/>
+              </div>
+              <div style={{fontSize:12,fontWeight:700,width:18,textAlign:"right"}}>{v}</div>
+            </div>
+          ))}
+        </div>
+        {/* Regions chart */}
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>Заявки по регионам</div>
+          {Object.entries(regC).map(([k,v])=>(
+            <div key={k} style={{display:"flex",alignItems:"center",gap:8,marginBottom:7}}>
+              <div style={{fontSize:11,color:"#334155",width:70,flexShrink:0}}>{k}</div>
+              <div style={{flex:1,background:"#f1f5f9",borderRadius:4,height:7,overflow:"hidden"}}>
+                <div style={{width:`${(v/maxR)*100}%`,height:"100%",background:"#6366f1",borderRadius:4}}/>
+              </div>
+              <div style={{fontSize:12,fontWeight:700,width:18,textAlign:"right"}}>{v}</div>
+            </div>
+          ))}
+        </div>
+        {/* Attention */}
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>⚠️ Требует внимания</div>
+          {attention.map((a,i)=>(
+            <div key={i} style={{display:"flex",gap:7,marginBottom:8,padding:"5px 8px",borderRadius:7,background:"#f8fafc"}}>
+              <span style={{fontSize:13}}>{a.icon}</span>
+              <span style={{fontSize:12,color:"#334155"}}>{a.txt}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14}}>
+        {/* Overdue TO */}
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13,display:"flex",justifyContent:"space-between"}}>
+            Просроченные ТО <span style={{color:"#ef4444",fontWeight:700}}>{overdTO}</span>
+          </div>
+          {EQUIPMENT.filter(e=>e.overdue).slice(0,5).map(e=>(
+            <div key={e.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:7,cursor:"pointer"}} onClick={()=>setPage("equipment")}>
+              <div>
+                <div style={{fontSize:12,fontWeight:600}}>{e.model}</div>
+                <div style={{fontSize:11,color:"#64748b"}}>{e.city}</div>
+              </div>
+              <Bdg label="Просрочено" color="#ef4444" bg="#fef2f2"/>
+            </div>
+          ))}
+        </div>
+        {/* Recent comments */}
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>Последние комментарии</div>
+          {REQUESTS.slice(0,4).map(r=>(
+            <div key={r.id} style={{marginBottom:8,paddingBottom:8,borderBottom:"1px solid #f1f5f9",cursor:"pointer"}} onClick={()=>setPage("requests")}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:2}}>
+                <span style={{fontSize:12,fontWeight:600,color:"#1d4ed8"}}>{r.id}</span>
+                <StBdg s={r.status}/>
+              </div>
+              <div style={{fontSize:11,color:"#475569"}}>{r.comment.slice(0,75)}…</div>
+            </div>
+          ))}
+        </div>
+        {/* Engineer load */}
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>Загрузка инженеров</div>
+          {ENGINEERS.slice(0,6).map(e=>(
+            <div key={e.id} style={{display:"flex",alignItems:"center",gap:8,marginBottom:7,cursor:"pointer"}} onClick={()=>setPage("calendar")}>
+              <div style={{fontSize:12,width:90,flexShrink:0,fontWeight:500}}>{e.short.split(" ")[0]}</div>
+              <div style={{flex:1,background:"#e2e8f0",borderRadius:4,height:7,overflow:"hidden"}}>
+                <div style={{width:`${e.load}%`,height:"100%",background:e.load>80?"#ef4444":e.load>60?"#f59e0b":"#22c55e",borderRadius:4}}/>
+              </div>
+              <span style={{fontSize:11,fontWeight:700,color:e.load>80?"#ef4444":e.load>60?"#f59e0b":"#22c55e",width:30,textAlign:"right"}}>{e.load}%</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── REQUESTS ─────────────────────────────────────────────────────────────────
+
+function Requests(){
+  const[search,setSearch]=useState("");
+  const[stF,setStF]=useState("Все");
+  const[wtF,setWtF]=useState("Все");
+  const[sel,setSel]=useState(null);
+  const[showNew,setShowNew]=useState(false);
+  const[showAssign,setShowAssign]=useState(false);
+  const[showStatus,setShowStatus]=useState(false);
+  const statuses=["Все","Новая","В работе","Назначена","Ожидает выезда","Ожидает ЗЧ","Ожидает согласования","Завершена","Просрочена","Без основания"];
+  const wts=["Все","И","Д","ТО","Р","ОБ","З","ДИ"];
+  const filtered=REQUESTS.filter(r=>{
+    const q=search.toLowerCase();
+    return(!q||r.id.toLowerCase().includes(q)||r.equipment.toLowerCase().includes(q)||r.sn.toLowerCase().includes(q)||(r.engineer||"").toLowerCase().includes(q)||r.lpu.toLowerCase().includes(q))
+      &&(stF==="Все"||r.status===stF)&&(wtF==="Все"||r.workType===wtF);
+  });
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>Сервисные заявки</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Реестр заявок на обслуживание и ремонт</div>
+        </div>
+        <div style={{display:"flex",gap:7}}>
+          <Btn primary onClick={()=>setShowNew(true)}>+ Новая заявка</Btn>
+          <Btn>⬇ Экспорт</Btn>
+          <Btn>🔖 Сохранить фильтр</Btn>
+        </div>
+      </div>
+      <div style={{...S.card,marginBottom:14,padding:12,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+        <input style={{...S.input,width:230}} placeholder="🔍 Поиск по заявке, SN, ЛПУ…" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select style={S.select} value={stF} onChange={e=>setStF(e.target.value)}>{statuses.map(s=><option key={s}>{s}</option>)}</select>
+        <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+          {wts.map(w=>(
+            <span key={w} style={{...S.badge,cursor:"pointer",background:wtF===w?"#dbeafe":"#f1f5f9",color:wtF===w?"#1d4ed8":"#475569",border:`1px solid ${wtF===w?"#93c5fd":"#e2e8f0"}`}} onClick={()=>setWtF(w)}>
+              {w==="Все"?"Все виды":w}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div style={{...S.card,padding:0,overflowX:"auto"}}>
+        <div style={{maxHeight:"calc(100vh - 270px)",overflowY:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead>
+              <tr>{["Рег. №","Дата","Статус","Вид","Оборудование","SN","ЛПУ","Город","Инженер","Выезд","Дни","Доп."].map(h=><th key={h} style={S.th}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {filtered.map(r=>(
+                <tr key={r.id} style={{background:rowBg(r.status),cursor:"pointer"}}
+                  onClick={()=>setSel(r)}
+                  onMouseEnter={e=>e.currentTarget.style.filter="brightness(0.97)"}
+                  onMouseLeave={e=>e.currentTarget.style.filter=""}>
+                  <td style={S.td}><span style={{color:"#1d4ed8",fontWeight:600}}>{r.id}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#64748b"}}>{r.date}</span></td>
+                  <td style={S.td}><StBdg s={r.status}/></td>
+                  <td style={S.td}><WTBdg t={r.workType}/></td>
+                  <td style={S.td}><span style={{fontWeight:500}}>{r.equipment}</span></td>
+                  <td style={S.td}><span style={{fontFamily:"monospace",fontSize:12,color:"#7c3aed"}}>{r.sn}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{r.lpu}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#64748b"}}>{r.lpuCity}</span></td>
+                  <td style={S.td}>{r.engineer?<span style={{fontSize:12}}>{r.engineer}</span>:<Bdg label="Не назначен" color="#ef4444" bg="#fef2f2"/>}</td>
+                  <td style={S.td}><span style={{fontSize:12}}>{r.departDate||"—"}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#64748b"}}>{r.daysDepart||"—"}</span></td>
+                  <td style={S.td}>
+                    <div style={{display:"flex",gap:3}}>
+                      {r.repeated&&<Bdg label="Повт." color="#ec4899" bg="#fdf2f8"/>}
+                      {r.defect&&<Bdg label="ДВ" color="#7c3aed" bg="#f5f3ff"/>}
+                      {r.docs>0&&<Bdg label={"📎"+r.docs} color="#64748b" bg="#f1f5f9"/>}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={{padding:"8px 14px",borderTop:"1px solid #f1f5f9",fontSize:12,color:"#64748b"}}>Показано {filtered.length} из {REQUESTS.length} заявок</div>
+      </div>
+      {sel&&<ReqDrawer req={sel} onClose={()=>setSel(null)} onAssign={()=>setShowAssign(true)} onStatus={()=>setShowStatus(true)}/>}
+      {showNew&&<NewReqModal onClose={()=>setShowNew(false)}/>}
+      {showAssign&&<AssignModal onClose={()=>setShowAssign(false)}/>}
+      {showStatus&&<StatusModal current={sel?.status} onClose={()=>setShowStatus(false)}/>}
+    </div>
+  );
+}
+
+function ReqDrawer({req,onClose,onAssign,onStatus}){
+  const[tab,setTab]=useState(0);
+  const tabs=["Основное","Оборудование","Финансы","Логистика","Комментарии","История","Документы"];
+  const relDocs=DOCS.filter(d=>d.request===req.id);
+  const relReqs=REQUESTS.filter(r=>r.sn===req.sn&&r.id!==req.id);
+  const typeIcon={"Форма обращения":"📋","Сервисный акт":"✅","Согласование":"🤝","Договор":"📜","Отчёт инженера":"📝","Фото":"🖼","Прочее":"📁"};
+  return(
+    <div style={S.drawer}>
+      <div style={{padding:"18px 22px",borderBottom:"1px solid #e2e8f0",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,background:"#fff",zIndex:2}}>
+        <div>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <span style={{fontSize:15,fontWeight:700,color:"#1d4ed8"}}>{req.id}</span>
+            <StBdg s={req.status}/><WTBdg t={req.workType}/>
+            {req.repeated&&<Bdg label="Повторный" color="#ec4899" bg="#fdf2f8"/>}
+          </div>
+          <div style={{fontSize:12,color:"#64748b",marginTop:3}}>{req.equipment} · {req.sn} · {req.lpu}</div>
+        </div>
+        <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#64748b"}}>×</button>
+      </div>
+      <div style={{padding:"10px 22px",borderBottom:"1px solid #f1f5f9",display:"flex",gap:6,flexWrap:"wrap"}}>
+        <Btn primary onClick={onAssign}>👤 Назначить инженера</Btn>
+        <Btn onClick={onStatus}>🔄 Статус</Btn>
+        <Btn>🔬 Прибор</Btn>
+        <Btn>📝 Создать ДВ</Btn>
+        <Btn>📎 Документ</Btn>
+      </div>
+      <div style={{padding:"6px 22px",borderBottom:"1px solid #f1f5f9",display:"flex",gap:3,overflowX:"auto"}}>
+        {tabs.map((t,i)=><button key={i} style={{...S.tab,...(tab===i?S.tabA:{})}} onClick={()=>setTab(i)}>{t}</button>)}
+      </div>
+      <div style={{padding:22,flex:1}}>
+        {tab===0&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Field label="Рег. номер" value={req.id} hi/>
+          <Field label="Номер в AX/Telegram" value={req.ax}/>
+          <Field label="Дата поступления" value={req.date}/>
+          <Field label="Вид работ" value={req.workType}/>
+          <Field label="Бюджет" value={req.budget}/>
+          <Field label="Заказчик" value={req.customer}/>
+          <Field label="Город заказчика" value={req.custCity}/>
+          <Field label="ТМ" value={req.tm}/>
+          <Field label="Регион" value={req.region}/>
+          <Field label="ЛПУ" value={req.lpu}/>
+          <Field label="Город ЛПУ" value={req.lpuCity}/>
+          <Field label="Основание" value={req.basis||"⚠ Не указано"} warn={!req.basis}/>
+        </div>}
+        {tab===1&&<div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+            <Field label="Наименование" value={req.equipment} hi/>
+            <Field label="Серийный номер" value={req.sn} mono/>
+          </div>
+          {relReqs.length>0&&<div style={{background:"#f8fafc",borderRadius:10,padding:12,border:"1px solid #e2e8f0"}}>
+            <div style={{fontSize:12,fontWeight:600,color:"#475569",marginBottom:7}}>История по SN {req.sn}</div>
+            {relReqs.map(r=>(
+              <div key={r.id} style={{display:"flex",gap:8,padding:"5px 0",borderBottom:"1px solid #f1f5f9",alignItems:"center"}}>
+                <span style={{color:"#1d4ed8",fontWeight:600,fontSize:12}}>{r.id}</span>
+                <WTBdg t={r.workType}/><StBdg s={r.status}/>
+                <span style={{fontSize:12,color:"#64748b"}}>{r.date}</span>
+              </div>
+            ))}
+          </div>}
+        </div>}
+        {tab===2&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Field label="Сумма договора" value={fmt(req.contractSum)}/>
+          <Field label="Тревел расходы" value={fmt(req.travelCost)}/>
+          <Field label="Наличие КП" value={req.hasKP?"✅ Есть":"Нет"}/>
+          <Field label="Сумма КП" value="—"/>
+        </div>}
+        {tab===3&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Field label="Инженер" value={req.engineer||"Не назначен"} warn={!req.engineer}/>
+          <Field label="Дата выезда" value={req.departDate||"—"}/>
+          <Field label="Дата выполнения" value={req.doneDate||"—"}/>
+          <Field label="Дней на выезд" value={req.daysDepart||"—"}/>
+          <Field label="Дней на работы" value={req.daysWork||"—"}/>
+          <Field label="Дефектная ведомость" value={req.defect||"—"}/>
+        </div>}
+        {tab===4&&<div>
+          <div style={{background:"#f8fafc",borderRadius:10,padding:14,border:"1px solid #e2e8f0",marginBottom:12}}>
+            <div style={{fontSize:12,fontWeight:600,color:"#475569",marginBottom:7}}>Комментарий / описание</div>
+            <div style={{fontSize:13,color:"#334155"}}>{req.comment}</div>
+          </div>
+          <Btn primary>+ Добавить комментарий</Btn>
+        </div>}
+        {tab===5&&<div>
+          {[
+            {date:req.date,event:"Заявка создана",icon:"🆕",by:"Система"},
+            req.engineer&&{date:req.departDate||req.date,event:`Назначен инженер: ${req.engineer}`,icon:"👤",by:"Координатор"},
+            req.defect&&{date:req.date,event:`Создана ДВ: ${req.defect}`,icon:"📝",by:"Инженер"},
+            {date:req.date,event:`Статус: ${req.status}`,icon:"🔄",by:"Система"},
+          ].filter(Boolean).map((h,i)=>(
+            <div key={i} style={{display:"flex",gap:10,marginBottom:12}}>
+              <span style={{fontSize:15}}>{h.icon}</span>
+              <div style={{flex:1,borderLeft:"2px solid #e2e8f0",paddingLeft:10}}>
+                <div style={{fontSize:12,fontWeight:600}}>{h.event}</div>
+                <div style={{fontSize:11,color:"#64748b"}}>{h.date} · {h.by}</div>
+              </div>
+            </div>
+          ))}
+        </div>}
+        {tab===6&&<div>
+          {relDocs.length===0?<div style={{color:"#94a3b8",fontSize:13}}>Документы не прикреплены</div>
+            :relDocs.map(d=>(
+              <div key={d.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderBottom:"1px solid #f1f5f9"}}>
+                <span style={{fontSize:18}}>{typeIcon[d.type]||"📁"}</span>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:12,fontWeight:500}}>{d.name}</div>
+                  <div style={{fontSize:11,color:"#64748b"}}>{d.type} · {d.date} · {d.author}</div>
+                </div>
+                <Bdg label={d.size} color="#64748b" bg="#f1f5f9"/>
+              </div>
+            ))
+          }
+          <div style={{marginTop:12}}><Btn primary>📎 Прикрепить</Btn></div>
+        </div>}
+      </div>
+    </div>
+  );
+}
+
+function NewReqModal({onClose}){
+  const[sn,setSN]=useState("");
+  const found=EQUIPMENT.find(e=>e.sn.toLowerCase()===sn.toLowerCase());
+  return(
+    <div style={S.modal} onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div style={S.modalBox}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:18}}>
+          <div style={{fontSize:15,fontWeight:700}}>Новая заявка</div>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:20,cursor:"pointer"}}>×</button>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          <div style={{gridColumn:"span 2"}}>
+            <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>Серийный номер SN</label>
+            <input style={{...S.input,width:"100%",boxSizing:"border-box"}} placeholder="Введите SN для автозаполнения…" value={sn} onChange={e=>setSN(e.target.value)}/>
+          </div>
+          {found&&<div style={{background:"#eff6ff",borderRadius:8,padding:10,gridColumn:"span 2",border:"1px solid #bfdbfe"}}>
+            <div style={{fontSize:12,fontWeight:600,color:"#1d4ed8",marginBottom:3}}>✅ Прибор найден в реестре</div>
+            <div style={{fontSize:12,color:"#334155"}}>{found.model} · {found.lpu} · {found.city} · {found.region}</div>
+          </div>}
+          {["Вид работ","Бюджет","Заказчик","Город","ТМ","Регион","ЛПУ","Основание","Инженер"].map(f=>(
+            <div key={f}>
+              <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>{f}</label>
+              <input style={{...S.input,width:"100%",boxSizing:"border-box"}} placeholder={found&&f==="ЛПУ"?found.lpu:""}/>
+            </div>
+          ))}
+          <div style={{gridColumn:"span 2"}}>
+            <label style={{fontSize:12,color:"#64748b",display:"block",marginBottom:4}}>Комментарий</label>
+            <textarea style={{...S.input,width:"100%",boxSizing:"border-box",height:65,resize:"vertical"}}/>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:18}}>
+          <Btn onClick={onClose}>Отмена</Btn>
+          <Btn primary onClick={onClose}>✅ Создать заявку</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AssignModal({onClose}){
+  const[sel,setSel]=useState(null);
+  return(
+    <div style={S.modal} onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div style={S.modalBox}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:16}}>
+          <div style={{fontSize:15,fontWeight:700}}>Назначить инженера</div>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:20,cursor:"pointer"}}>×</button>
+        </div>
+        {ENGINEERS.map(e=>(
+          <div key={e.id} style={{display:"flex",gap:10,alignItems:"center",padding:"9px 11px",borderRadius:9,marginBottom:5,
+            background:sel===e.id?"#eff6ff":"#f8fafc",border:`1px solid ${sel===e.id?"#bfdbfe":"#e2e8f0"}`,cursor:"pointer"}} onClick={()=>setSel(e.id)}>
+            <div style={{flex:1}}>
+              <div style={{fontWeight:600,fontSize:12}}>{e.name}</div>
+              <div style={{fontSize:11,color:"#64748b"}}>{e.skills.join(", ")} · {e.city} · свободен: {e.available}</div>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:5}}>
+              <div style={{width:55,background:"#e2e8f0",borderRadius:4,height:5,overflow:"hidden"}}>
+                <div style={{width:`${e.load}%`,height:"100%",background:e.load>80?"#ef4444":e.load>60?"#f59e0b":"#22c55e"}}/>
+              </div>
+              <span style={{fontSize:11,fontWeight:700}}>{e.load}%</span>
+            </div>
+          </div>
+        ))}
+        <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:14}}>
+          <Btn onClick={onClose}>Отмена</Btn>
+          <Btn primary onClick={onClose}>Назначить</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatusModal({current,onClose}){
+  const statuses=["Новая","В работе","Назначена","Ожидает выезда","Ожидает ЗЧ","Ожидает согласования","Завершена","Закрыта"];
+  const[sel,setSel]=useState(current);
+  return(
+    <div style={S.modal} onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div style={{...S.modalBox,width:340}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:16}}>
+          <div style={{fontSize:15,fontWeight:700}}>Изменить статус</div>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:20,cursor:"pointer"}}>×</button>
+        </div>
+        {statuses.map(s=>(
+          <div key={s} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 10px",borderRadius:8,marginBottom:4,
+            background:sel===s?statusBg(s):"#f8fafc",border:`1px solid ${sel===s?statusColor(s)+"55":"#e2e8f0"}`,cursor:"pointer"}} onClick={()=>setSel(s)}>
+            <StBdg s={s}/>
+          </div>
+        ))}
+        <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:14}}>
+          <Btn onClick={onClose}>Отмена</Btn>
+          <Btn primary onClick={onClose}>Сохранить</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── EQUIPMENT ────────────────────────────────────────────────────────────────
+
+function Equipment(){
+  const[search,setSearch]=useState("");
+  const[sel,setSel]=useState(null);
+  const filtered=EQUIPMENT.filter(e=>{
+    const q=search.toLowerCase();
+    return!q||e.model.toLowerCase().includes(q)||e.sn.toLowerCase().includes(q)||e.lpu.toLowerCase().includes(q)||e.city.toLowerCase().includes(q);
+  });
+  if(sel)return<EqCard eq={sel} onBack={()=>setSel(null)}/>;
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>Парк оборудования</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Реестр медицинского оборудования под обслуживанием</div>
+        </div>
+        <div style={{display:"flex",gap:7}}>
+          <Btn primary>+ Добавить прибор</Btn>
+          <Btn>⬇ Экспорт</Btn>
+          <Btn style={{background:"#fef2f2",color:"#ef4444",border:"1px solid #fca5a5"}}>⚠ Просроч. ТО ({EQUIPMENT.filter(e=>e.overdue).length})</Btn>
+        </div>
+      </div>
+      <div style={{...S.card,marginBottom:14,padding:12}}>
+        <input style={{...S.input,width:280}} placeholder="🔍 Поиск по модели, SN, ЛПУ, городу…" value={search} onChange={e=>setSearch(e.target.value)}/>
+      </div>
+      <div style={{...S.card,padding:0,overflowX:"auto"}}>
+        <div style={{maxHeight:"calc(100vh - 240px)",overflowY:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead>
+              <tr>{["Прибор","S/N","Регион","Город","ЛПУ","Установлен","Договор","ТО полуг.","ТО год.","Пл. след. ТО","Статус"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {filtered.map(e=>(
+                <tr key={e.id} style={{cursor:"pointer",background:e.overdue?"#fff5f5":"#fff"}}
+                  onClick={()=>setSel(e)}
+                  onMouseEnter={ev=>ev.currentTarget.style.background=e.overdue?"#fee2e2":"#f8fafc"}
+                  onMouseLeave={ev=>ev.currentTarget.style.background=e.overdue?"#fff5f5":"#fff"}>
+                  <td style={S.td}><span style={{fontWeight:600}}>{e.model}</span></td>
+                  <td style={S.td}><span style={{fontFamily:"monospace",fontSize:12,color:"#7c3aed"}}>{e.sn}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{e.region}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{e.city}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{e.lpu}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#64748b"}}>{e.installed}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{e.contract}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{e.halfYearTO}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{e.yearTO}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{e.nextHalfTO}</span></td>
+                  <td style={S.td}>{e.overdue?<Bdg label="ТО просрочено" color="#ef4444" bg="#fef2f2"/>:<Bdg label="В норме" color="#22c55e" bg="#f0fdf4"/>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={{padding:"8px 14px",borderTop:"1px solid #f1f5f9",fontSize:12,color:"#64748b"}}>Показано {filtered.length} из {EQUIPMENT.length} · Просрочено: {EQUIPMENT.filter(e=>e.overdue).length}</div>
+      </div>
+    </div>
+  );
+}
+
+function EqCard({eq,onBack}){
+  const[tab,setTab]=useState(0);
+  const tabs=["Паспорт","Контакты","История работ","План ТО","Периферия и ПО"];
+  const rel=REQUESTS.filter(r=>r.sn===eq.sn);
+  return(
+    <div>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:18}}>
+        <button onClick={onBack} style={{...S.btn}}>← Назад</button>
+        <div>
+          <div style={{fontSize:17,fontWeight:700}}>{eq.model}</div>
+          <div style={{fontSize:12,color:"#64748b"}}>SN: {eq.sn} · {eq.lpu} · {eq.city}</div>
+        </div>
+        {eq.overdue&&<Bdg label="ТО просрочено" color="#ef4444" bg="#fef2f2"/>}
+      </div>
+      <div style={{display:"flex",gap:7,marginBottom:14}}>
+        <Btn primary>+ Создать заявку</Btn>
+        <Btn>📋 Все работы по SN</Btn>
+        <Btn>📚 Инструкции</Btn>
+        <Btn>🔧 Связанные ЗЧ</Btn>
+      </div>
+      <div style={{...S.card,padding:0}}>
+        <div style={{padding:"0 14px",borderBottom:"1px solid #f1f5f9",display:"flex",gap:3,overflowX:"auto"}}>
+          {tabs.map((t,i)=><button key={i} style={{...S.tab,...(tab===i?S.tabA:{})}} onClick={()=>setTab(i)}>{t}</button>)}
+        </div>
+        <div style={{padding:22}}>
+          {tab===0&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+            <Field label="Прибор / модель" value={eq.model} hi/>
+            <Field label="Серийный номер" value={eq.sn} mono/>
+            <Field label="Дата инсталляции" value={eq.installed}/>
+            <Field label="Договор" value={eq.contract}/>
+            <Field label="Регион" value={eq.region}/>
+            <Field label="Статус" value="Активен"/>
+          </div>}
+          {tab===1&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+            <Field label="ЛПУ" value={eq.lpu} hi/>
+            <Field label="Город" value={eq.city}/>
+            <Field label="Адрес" value={`г. ${eq.city}, лечебное учреждение`}/>
+            <Field label="Контактное лицо" value="Иванова Е.П. (зав. лаборатории)"/>
+            <Field label="Телефон" value="+7 (495) 000-00-00"/>
+          </div>}
+          {tab===2&&(rel.length===0
+            ?<div style={{color:"#94a3b8"}}>Нет связанных заявок</div>
+            :<table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+              <thead><tr>{["Рег. №","Дата","Вид","Инженер","Статус","Комментарий"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
+              <tbody>{rel.map(r=>(
+                <tr key={r.id} style={{borderBottom:"1px solid #f1f5f9"}}>
+                  <td style={S.td}><span style={{color:"#1d4ed8",fontWeight:600}}>{r.id}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{r.date}</span></td>
+                  <td style={S.td}><WTBdg t={r.workType}/></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{r.engineer||"—"}</span></td>
+                  <td style={S.td}><StBdg s={r.status}/></td>
+                  <td style={S.td}><span style={{fontSize:11,color:"#64748b"}}>{r.comment.slice(0,55)}…</span></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
+          {tab===3&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+            <Field label="Последнее полугод. ТО" value={eq.halfYearTO}/>
+            <Field label="Последнее год. ТО" value={eq.yearTO}/>
+            <Field label="Плановое след. полугод. ТО" value={eq.nextHalfTO} hi/>
+            <Field label="Плановое след. год. ТО" value={eq.nextYearTO} hi/>
+            <div style={{gridColumn:"span 2"}}>
+              {eq.overdue
+                ?<div style={{background:"#fef2f2",borderRadius:10,padding:12,border:"1px solid #fca5a5",color:"#ef4444",fontWeight:600}}>⚠ ТО просрочено — требуется срочный выезд</div>
+                :<div style={{background:"#f0fdf4",borderRadius:10,padding:12,border:"1px solid #86efac",color:"#22c55e",fontWeight:600}}>✅ ТО в норме</div>}
+            </div>
+          </div>}
+          {tab===4&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+            <Field label="Версия ПО" value={eq.sw} mono/>
+            <Field label="ОС" value="Windows 10 IoT"/>
+            <Field label="Доп. компоненты" value="Принтер этикеток, UPS"/>
+            <Field label="Периферия (SN)" value="Нет данных"/>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── CALENDAR ─────────────────────────────────────────────────────────────────
+
+function Calendar(){
+  const days=["27 мар","28 мар","29 мар","30 мар","31 мар","1 апр","2 апр","3 апр","4 апр","5 апр","6 апр","7 апр","8 апр","9 апр","10 апр"];
+  const calD={
+    1:{0:"Москва",1:"Москва",2:"СЦ",3:"СЦ",4:"Москва",5:"Выходной",6:"Выходной",7:"Калуга",8:"Калуга",9:"СЦ",10:"Zoom",11:"СЦ",12:"Москва",13:"Москва",14:"Москва"},
+    2:{0:"СЦ",1:"СПб",2:"СПб",3:"Выходной",4:"Выходной",5:"СЦ",6:"СЦ",7:"СПб",8:"СПб",9:"СПб",10:"Ростест",11:"СЦ",12:"Zoom",13:"СЦ",14:"СЦ"},
+    3:{0:"Екатеринбург",1:"Екатеринбург",2:"Выходной",3:"Выходной",4:"СЦ",5:"Курган",6:"Курган",7:"СЦ",8:"СЦ",9:"Отпуск",10:"Отпуск",11:"Отпуск",12:"Отпуск",13:"Отпуск",14:"Отпуск"},
+    4:{0:"СЦ",1:"Ростов",2:"Ростов",3:"Ростов",4:"Выходной",5:"Выходной",6:"Астрахань",7:"Астрахань",8:"СЦ",9:"Zoom",10:"СЦ",11:"Симферополь",12:"Симферополь",13:"СЦ",14:"СЦ"},
+    5:{0:"Владивосток",1:"Владивосток",2:"Выходной",3:"Выходной",4:"СЦ",5:"Хабаровск",6:"Хабаровск",7:"СЦ",8:"Коммерция",9:"Коммерция",10:"СЦ",11:"СЦ",12:"Zoom",13:"СЦ",14:"СЦ"},
+    6:{0:"СЦ",1:"Абакан",2:"Абакан",3:"Выходной",4:"Выходной",5:"СЦ",6:"Красноярск",7:"Красноярск",8:"СЦ",9:"СЦ",10:"СЦ",11:"Zoom",12:"СЦ",13:"СЦ",14:"Абакан"},
+    7:{0:"Альметьевск",1:"Альметьевск",2:"Выходной",3:"Выходной",4:"СЦ",5:"Казань",6:"Казань",7:"СЦ",8:"Zoom",9:"СЦ",10:"СЦ",11:"СЦ",12:"Отпуск",13:"Отпуск",14:"Отпуск"},
+    8:{0:"Кызыл",1:"Кызыл",2:"Кызыл",3:"Выходной",4:"Выходной",5:"СЦ",6:"СЦ",7:"Zoom",8:"СЦ",9:"СЦ",10:"Абакан",11:"Абакан",12:"СЦ",13:"СЦ",14:"СЦ"},
+    9:{0:"СЦ",1:"Калуга",2:"Выходной",3:"Выходной",4:"СЦ",5:"СЦ",6:"Москва",7:"Москва",8:"Москва",9:"СЦ",10:"Zoom",11:"СЦ",12:"СЦ",13:"Москва",14:"СЦ"},
+  };
+  const cBg=v=>v==="Отпуск"?"#f0fdf4":v==="Выходной"?"#f8fafc":v==="Zoom"?"#eff6ff":v==="Ростест"?"#fdf4ff":v==="Коммерция"?"#fffbeb":v==="СЦ"?"#f1f5f9":v?"#dbeafe":"#fff";
+  const cClr=v=>v==="Отпуск"?"#16a34a":v==="Коммерция"?"#d97706":v==="Ростест"?"#7c3aed":"#334155";
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>График инженеров</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Март – Апрель 2024</div>
+        </div>
+        <div style={{display:"flex",gap:7}}>
+          <Btn>📅 Неделя</Btn>
+          <Btn primary>📅 Месяц</Btn>
+          <Btn primary>+ Назначить</Btn>
+        </div>
+      </div>
+      <div style={{...S.card,padding:0,overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed"}}>
+          <thead>
+            <tr>
+              <th style={{...S.th,width:170,position:"sticky",left:0,zIndex:3,background:"#f8fafc"}}>Инженер</th>
+              {days.map(d=><th key={d} style={{...S.th,width:85,textAlign:"center"}}>{d}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {ENGINEERS.map(eng=>(
+              <tr key={eng.id}>
+                <td style={{...S.td,position:"sticky",left:0,background:"#fafafa",zIndex:1,borderRight:"1px solid #e2e8f0"}}>
+                  <div style={{fontWeight:600,fontSize:12}}>{eng.short}</div>
+                  <div style={{fontSize:10,color:"#64748b",marginTop:2}}>{eng.skills.slice(0,2).join(", ")}</div>
+                </td>
+                {days.map((_,di)=>{
+                  const v=calD[eng.id]?.[di]||"";
+                  return(
+                    <td key={di} style={{...S.td,background:cBg(v),textAlign:"center",padding:3,cursor:"pointer"}} title={v}>
+                      <div style={{fontSize:10,fontWeight:600,color:cClr(v),padding:"3px 2px",borderRadius:3}}>
+                        {v==="Коммерция"?"К":v.length>8?v.slice(0,7)+"…":v}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style={{marginTop:10,display:"flex",gap:8,flexWrap:"wrap"}}>
+        {[["#dbeafe","Выезд"],["#f1f5f9","СЦ"],["#f0fdf4","Отпуск"],["#fffbeb","Коммерция (К)"],["#eff6ff","Zoom"],["#fdf4ff","Ростест"],["#f8fafc","Выходной"]].map(([bg,label])=>(
+          <div key={label} style={{display:"flex",alignItems:"center",gap:5,fontSize:11,color:"#64748b"}}>
+            <div style={{width:14,height:10,borderRadius:2,background:bg,border:"1px solid #e2e8f0"}}/>
+            {label}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── DUTY ─────────────────────────────────────────────────────────────────────
+
+function Duty(){
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>Дежурства 24/7</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Назначения на выходные и праздничные дни</div>
+        </div>
+        <div style={{display:"flex",gap:7}}>
+          <Btn primary>+ Назначить дежурного</Btn>
+          <Btn>🔄 Заменить</Btn>
+          <Btn>📅 График инженеров</Btn>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:18}}>
+        {[
+          {label:"Следующие выходные",val:"29–31 мар",sub:"Петров С.Н.",c:"#3b82f6"},
+          {label:"Ближайший праздник",val:"1–3 мая",sub:"Калинин А.В.",c:"#22c55e"},
+          {label:"Пустые смены",val:"1",sub:"11–12 мая",c:"#ef4444"},
+          {label:"Дежурит сейчас",val:"Нет",sub:"Рабочий день",c:"#6b7280"},
+        ].map((k,i)=>(
+          <div key={i} style={{...S.card,borderLeft:`4px solid ${k.c}`,padding:"14px 16px"}}>
+            <div style={{fontSize:12,color:"#64748b"}}>{k.label}</div>
+            <div style={{fontSize:20,fontWeight:700,color:k.c,marginTop:4}}>{k.val}</div>
+            <div style={{fontSize:11,color:"#94a3b8",marginTop:3}}>{k.sub}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{...S.card,padding:0}}>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+          <thead>
+            <tr>{["Период","Тип","Дежурный инженер","Резерв","Примечание","Статус"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {DUTIES.map(d=>(
+              <tr key={d.id} style={{background:!d.engineer?"#fef2f2":"#fff"}}
+                onMouseEnter={e=>e.currentTarget.style.background=!d.engineer?"#fee2e2":"#f8fafc"}
+                onMouseLeave={e=>e.currentTarget.style.background=!d.engineer?"#fef2f2":"#fff"}>
+                <td style={S.td}><span style={{fontWeight:600}}>{d.period}</span></td>
+                <td style={S.td}><Bdg label={d.type} color={d.type==="Праздник"?"#7c3aed":"#3b82f6"} bg={d.type==="Праздник"?"#f5f3ff":"#eff6ff"}/></td>
+                <td style={S.td}>{d.engineer?<span style={{fontWeight:500}}>{d.engineer}</span>:<Bdg label="⚠ Не назначен" color="#ef4444" bg="#fef2f2"/>}</td>
+                <td style={S.td}><span style={{fontSize:12,color:"#64748b"}}>{d.backup||"—"}</span></td>
+                <td style={S.td}><span style={{fontSize:12}}>{d.note}</span></td>
+                <td style={S.td}>{!d.engineer?<Bdg label="Пустая смена" color="#ef4444" bg="#fef2f2"/>:d.backup?<Bdg label="Назначен" color="#22c55e" bg="#f0fdf4"/>:<Bdg label="Нет резерва" color="#f59e0b" bg="#fffbeb"/>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ─── DEFECTS ──────────────────────────────────────────────────────────────────
+
+function Defects(){
+  const[sel,setSel]=useState(null);
+  const parts={"ДВ-2024-001":[{cat:"FP-002-C",name:"Camera CCD / Камера ПЗС",price:92000,qty:1,sum:92000},{cat:"PS-006-C",name:"Control Board / Плата управления",price:78000,qty:1,sum:78000}],"ДВ-2024-005":[{cat:"FP-001-L",name:"Laser module 532nm / Лазерный модуль",price:185000,qty:1,sum:185000},{cat:"FP-005-F",name:"Filter wheel / Блок фильтров",price:54200,qty:1,sum:54200}]};
+  return(
+    <div style={{display:"flex",gap:14}}>
+      <div style={{flex:1}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+          <div>
+            <div style={{fontSize:18,fontWeight:700}}>Дефектные ведомости</div>
+            <div style={{fontSize:12,color:"#64748b"}}>Реестр ведомостей на запасные части</div>
+          </div>
+          <div style={{display:"flex",gap:7}}>
+            <Btn primary>+ Создать из заявки</Btn>
+            <Btn>+ Новая ведомость</Btn>
+            <Btn>⬇ Экспорт</Btn>
+          </div>
+        </div>
+        <div style={{...S.card,padding:0,overflowX:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead>
+              <tr>{["Номер","Дата","Город","ЛПУ","Прибор","SN","Цель","Цена входа","Статус","Заявка"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {DEFECTS.map(d=>(
+                <tr key={d.id} style={{background:sel?.id===d.id?"#eff6ff":"#fff",cursor:"pointer"}}
+                  onClick={()=>setSel(d)}
+                  onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
+                  onMouseLeave={e=>e.currentTarget.style.background=sel?.id===d.id?"#eff6ff":"#fff"}>
+                  <td style={S.td}><span style={{color:"#7c3aed",fontWeight:600}}>{d.id}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{d.date}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{d.city}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{d.lpu}</span></td>
+                  <td style={S.td}><span style={{fontWeight:500}}>{d.device}</span></td>
+                  <td style={S.td}><span style={{fontFamily:"monospace",fontSize:12}}>{d.sn}</span></td>
+                  <td style={S.td}><span style={{fontSize:12}}>{d.goal}</span></td>
+                  <td style={S.td}><span style={{fontWeight:600}}>{d.price>0?d.price.toLocaleString("ru-RU")+" ₽":"—"}</span></td>
+                  <td style={S.td}><span style={{...S.badge,background:dvColor(d.status)+"18",color:dvColor(d.status),border:`1px solid ${dvColor(d.status)}44`,fontSize:10}}>{d.status.length>22?d.status.slice(0,20)+"…":d.status}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#1d4ed8"}}>{d.requestId||"—"}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {sel&&(
+        <div style={{width:330,flexShrink:0}}>
+          <div style={S.card}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
+              <span style={{fontSize:14,fontWeight:700,color:"#7c3aed"}}>{sel.id}</span>
+              <button onClick={()=>setSel(null)} style={{background:"none",border:"none",cursor:"pointer",fontSize:18}}>×</button>
+            </div>
+            <div style={{marginBottom:12}}><span style={{...S.badge,background:dvColor(sel.status)+"18",color:dvColor(sel.status)}}>{sel.status}</span></div>
+            <div style={{display:"grid",gap:9,marginBottom:14}}>
+              <Field label="Дата" value={sel.date}/>
+              <Field label="Город" value={sel.city}/>
+              <Field label="ЛПУ" value={sel.lpu}/>
+              <Field label="Прибор" value={sel.device} hi/>
+              <Field label="SN" value={sel.sn} mono/>
+              <Field label="Цель работ" value={sel.goal}/>
+              <Field label="Комментарий" value={sel.comment}/>
+              <Field label="Связанная заявка" value={sel.requestId||"—"}/>
+            </div>
+            <div style={{fontWeight:600,fontSize:12,marginBottom:8}}>Запасные части</div>
+            {(parts[sel.id]||[]).length===0
+              ?<div style={{fontSize:12,color:"#94a3b8"}}>ЗЧ не указаны</div>
+              :<>
+                {(parts[sel.id]||[]).map((p,i)=>(
+                  <div key={i} style={{padding:"7px 0",borderBottom:"1px solid #f1f5f9"}}>
+                    <div style={{fontSize:11,fontFamily:"monospace",color:"#64748b"}}>{p.cat}</div>
+                    <div style={{fontSize:12}}>{p.name}</div>
+                    <div style={{fontSize:12,fontWeight:600}}>{p.sum.toLocaleString("ru-RU")} ₽ × {p.qty}</div>
+                  </div>
+                ))}
+                <div style={{marginTop:9,padding:"9px 0",borderTop:"2px solid #e2e8f0",fontWeight:700,fontSize:14}}>
+                  Итого: {(parts[sel.id]||[]).reduce((a,p)=>a+p.sum,0).toLocaleString("ru-RU")} ₽
+                </div>
+              </>
+            }
+            <div style={{display:"flex",gap:6,marginTop:10,flexWrap:"wrap"}}>
+              <Btn primary>+ Добавить ЗЧ</Btn>
+              <Btn>🔄 Статус</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── SPARE PARTS ──────────────────────────────────────────────────────────────
+
+function SpareParts(){
+  const[grp,setGrp]=useState("PrepStain");
+  const[search,setSearch]=useState("");
+  const parts=SPARE_PARTS[grp].filter(p=>{const q=search.toLowerCase();return!q||p.cat.toLowerCase().includes(q)||p.name.toLowerCase().includes(q);});
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>Запасные части</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Каталог ЗЧ с ценовыми вариантами по группам оборудования</div>
+        </div>
+      </div>
+      <div style={{display:"flex",gap:6,marginBottom:14,alignItems:"center",flexWrap:"wrap"}}>
+        {Object.keys(SPARE_PARTS).map(g=><button key={g} style={{...S.tab,...(grp===g?S.tabA:{})}} onClick={()=>setGrp(g)}>{g}</button>)}
+        <input style={{...S.input,marginLeft:"auto",width:220}} placeholder="🔍 Каталог. №, наименование…" value={search} onChange={e=>setSearch(e.target.value)}/>
+      </div>
+      <div style={{...S.card,padding:0,overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+          <thead>
+            <tr>{["Каталог. №","Наименование","Базовая","Цена ДБП","Цена гос.","Цена частн.","Скидка 10%","Скидка 20%","Актуально"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {parts.map(p=>(
+              <tr key={p.cat} style={{cursor:"pointer"}}
+                onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
+                onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+                <td style={S.td}><span style={{fontFamily:"monospace",color:"#7c3aed",fontWeight:600}}>{p.cat}</span></td>
+                <td style={S.td}><span style={{fontSize:12}}>{p.name}</span></td>
+                <td style={S.td}><span style={{fontWeight:600}}>{p.price.toLocaleString("ru-RU")} ₽</span></td>
+                <td style={S.td}><span style={{color:"#1d4ed8"}}>{p.dbp.toLocaleString("ru-RU")} ₽</span></td>
+                <td style={S.td}>{p.gov.toLocaleString("ru-RU")} ₽</td>
+                <td style={S.td}>{p.priv.toLocaleString("ru-RU")} ₽</td>
+                <td style={S.td}><span style={{color:"#22c55e"}}>{p.d10.toLocaleString("ru-RU")} ₽</span></td>
+                <td style={S.td}><span style={{color:"#16a34a"}}>{p.d20.toLocaleString("ru-RU")} ₽</span></td>
+                <td style={S.td}>{p.actual?<Bdg label="Актуально" color="#22c55e" bg="#f0fdf4"/>:<Bdg label="Устарело" color="#94a3b8" bg="#f1f5f9"/>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{padding:"9px 14px",borderTop:"1px solid #f1f5f9",display:"flex",gap:7}}>
+          <Btn primary>+ Добавить в ДВ</Btn>
+          <Btn>📋 Связанные ведомости</Btn>
+          <Btn>🔬 Совместимые приборы</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── INSTRUCTIONS ─────────────────────────────────────────────────────────────
+
+function Instructions(){
+  const[tab,setTab]=useState(0);
+  const[search,setSearch]=useState("");
+  const filtered=INSTRUCTIONS.filter(i=>{const q=search.toLowerCase();return!q||i.type.toLowerCase().includes(q)||i.name.toLowerCase().includes(q);});
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>Инструкции и методички</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Документация и карта неисправностей</div>
+        </div>
+      </div>
+      <div style={{display:"flex",gap:4,marginBottom:12}}>
+        <button style={{...S.tab,...(tab===0?S.tabA:{})}} onClick={()=>setTab(0)}>📄 Инструкции</button>
+        <button style={{...S.tab,...(tab===1?S.tabA:{})}} onClick={()=>setTab(1)}>🗺 Карта неисправностей</button>
+      </div>
+      <div style={{marginBottom:12}}>
+        <input style={{...S.input,width:280}} placeholder="🔍 Тип МИ, название инструкции…" value={search} onChange={e=>setSearch(e.target.value)}/>
+      </div>
+      {tab===0?(
+        <div style={{...S.card,padding:0}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr>{["Тип МИ","Наименование инструкции","Версия","Комментарий",""].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {filtered.map(i=>(
+                <tr key={i.id} style={{cursor:"pointer"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+                  <td style={S.td}><Bdg label={i.type} color="#6366f1" bg="#eef2ff"/></td>
+                  <td style={S.td}><span style={{fontWeight:500}}>{i.name}</span></td>
+                  <td style={S.td}><span style={{fontFamily:"monospace",fontSize:12}}>v{i.version}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#64748b"}}>{i.comment}</span></td>
+                  <td style={S.td}><Btn>Открыть</Btn></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ):(
+        <div style={{...S.card,padding:0}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr>{["Тип МИ","Блок","Неисправность","Инструкция","Рекомендуемые ЗЧ"].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {FAULT_MAP.map((f,i)=>(
+                <tr key={i} style={{cursor:"pointer"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+                  <td style={S.td}><Bdg label={f.type} color="#6366f1" bg="#eef2ff"/></td>
+                  <td style={S.td}><span style={{fontWeight:500}}>{f.block}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#ef4444"}}>{f.fault}</span></td>
+                  <td style={S.td}><span style={{fontSize:12,color:"#1d4ed8"}}>{f.instruction}</span></td>
+                  <td style={S.td}><span style={{fontFamily:"monospace",fontSize:11,color:"#7c3aed"}}>{f.parts}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── DOCUMENTS ────────────────────────────────────────────────────────────────
+
+function Documents(){
+  const[search,setSearch]=useState("");
+  const[typeF,setTypeF]=useState("Все");
+  const types=["Все","Форма обращения","Сервисный акт","Согласование","Договор","Отчёт инженера","Фото","Прочее"];
+  const filtered=DOCS.filter(d=>{
+    const q=search.toLowerCase();
+    return(!q||d.name.toLowerCase().includes(q)||d.request.toLowerCase().includes(q)||d.sn.toLowerCase().includes(q))&&(typeF==="Все"||d.type===typeF);
+  });
+  const icon={"Форма обращения":"📋","Сервисный акт":"✅","Согласование":"🤝","Договор":"📜","Отчёт инженера":"📝","Фото":"🖼","Прочее":"📁"};
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>Документы</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Файлы, привязанные к заявкам и оборудованию</div>
+        </div>
+        <Btn primary>⬆ Загрузить</Btn>
+      </div>
+      <div style={{...S.card,marginBottom:14,padding:12,display:"flex",gap:8,flexWrap:"wrap"}}>
+        <input style={{...S.input,width:240}} placeholder="🔍 Имя файла, рег. №, SN…" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select style={S.select} value={typeF} onChange={e=>setTypeF(e.target.value)}>{types.map(t=><option key={t}>{t}</option>)}</select>
+      </div>
+      <div style={{...S.card,padding:0}}>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+          <thead><tr>{["","Наименование файла","Тип","Заявка","SN","Дата","Автор","Размер",""].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
+          <tbody>
+            {filtered.map(d=>(
+              <tr key={d.id} style={{cursor:"pointer"}} onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+                <td style={{...S.td,fontSize:18,paddingRight:0}}>{icon[d.type]||"📁"}</td>
+                <td style={S.td}><span style={{fontWeight:500}}>{d.name}</span></td>
+                <td style={S.td}><Bdg label={d.type} color="#475569" bg="#f1f5f9"/></td>
+                <td style={S.td}><span style={{color:"#1d4ed8",fontWeight:600,fontSize:12}}>{d.request}</span></td>
+                <td style={S.td}><span style={{fontFamily:"monospace",fontSize:12,color:"#7c3aed"}}>{d.sn}</span></td>
+                <td style={S.td}><span style={{fontSize:12,color:"#64748b"}}>{d.date}</span></td>
+                <td style={S.td}><span style={{fontSize:12}}>{d.author}</span></td>
+                <td style={S.td}><span style={{fontSize:12,color:"#94a3b8"}}>{d.size}</span></td>
+                <td style={S.td}><Btn>Открыть</Btn></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{padding:"8px 14px",borderTop:"1px solid #f1f5f9",fontSize:12,color:"#64748b"}}>Показано {filtered.length} из {DOCS.length} документов</div>
+      </div>
+    </div>
+  );
+}
+
+// ─── ANALYTICS ────────────────────────────────────────────────────────────────
+
+function Analytics(){
+  const[regF,setRegF]=useState("Все");
+  const[engF,setEngF]=useState("Все");
+  const[cSearch,setCSearch]=useState("");
+  const regions=["Все",...Array.from(new Set(REQUESTS.map(r=>r.region)))];
+  const filtered=REQUESTS.filter(r=>(regF==="Все"||r.region===regF)&&(engF==="Все"||(r.engineer||"").includes(engF.split(" ")[0])));
+  const total=filtered.length;
+  const repRate=Math.round((filtered.filter(r=>r.repeated).length/Math.max(total,1))*100);
+  const avgD=Math.round(filtered.filter(r=>r.daysDepart).reduce((a,r)=>a+(r.daysDepart||0),0)/Math.max(filtered.filter(r=>r.daysDepart).length,1));
+  const avgW=Math.round(filtered.filter(r=>r.daysWork).reduce((a,r)=>a+(r.daysWork||0),0)/Math.max(filtered.filter(r=>r.daysWork).length,1));
+  const wtC={};filtered.forEach(r=>{wtC[r.workType]=(wtC[r.workType]||0)+1;});
+  const eC={};filtered.filter(r=>r.engineer).forEach(r=>{eC[r.engineer]=(eC[r.engineer]||0)+1;});
+  const rC={};filtered.forEach(r=>{rC[r.region]=(rC[r.region]||0)+1;});
+  const mC={};filtered.forEach(r=>{mC[r.equipment]=(mC[r.equipment]||0)+1;});
+  const topM=Object.entries(mC).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxWT=Math.max(...Object.values(wtC),1);
+  const maxE=Math.max(...Object.values(eC),1);
+  const maxR=Math.max(...Object.values(rC),1);
+  const wtL={И:"Инсталляция",Д:"Диагностика",ТО:"ТО",Р:"Ремонт",ОБ:"Обучение",З:"Звонок",ДИ:"Демонтаж"};
+  const cMatches=cSearch.length>1?REQUESTS.filter(r=>r.comment.toLowerCase().includes(cSearch.toLowerCase())):[];
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700}}>Аналитика сервиса</div>
+          <div style={{fontSize:12,color:"#64748b"}}>Управленческая панель с фильтрами по периоду, региону и инженеру</div>
+        </div>
+      </div>
+      <div style={{...S.card,marginBottom:14,padding:12,display:"flex",gap:8,flexWrap:"wrap"}}>
+        <select style={S.select} value={regF} onChange={e=>setRegF(e.target.value)}>{regions.map(r=><option key={r}>{r}</option>)}</select>
+        <select style={S.select} value={engF} onChange={e=>setEngF(e.target.value)}><option>Все</option>{ENGINEERS.map(e=><option key={e.id}>{e.short}</option>)}</select>
+        <select style={S.select}><option>Все виды работ</option></select>
+        <select style={S.select}><option>Январь – Март 2024</option></select>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:18}}>
+        {[
+          {label:"Всего заявок",val:total,c:"#3b82f6"},
+          {label:"Доля повторных",val:repRate+"%",c:"#ec4899"},
+          {label:"Ср. дней до выезда",val:avgD||"—",c:"#f59e0b"},
+          {label:"Ср. дней на работы",val:avgW||"—",c:"#6366f1"},
+          {label:"Инсталляций",val:filtered.filter(r=>r.workType==="И").length,c:"#8b5cf6"},
+          {label:"Гарантийных",val:filtered.filter(r=>r.budget==="Гарантия").length,c:"#22c55e"},
+          {label:"Просроч. ТО приборов",val:EQUIPMENT.filter(e=>e.overdue).length,c:"#ef4444"},
+          {label:"Заявок без инженера",val:filtered.filter(r=>!r.engineer).length,c:"#dc2626"},
+        ].map((k,i)=>(
+          <div key={i} style={{...S.card,borderLeft:`3px solid ${k.c}`,padding:"12px 14px"}}>
+            <div style={{fontSize:22,fontWeight:700,color:k.c}}>{k.val}</div>
+            <div style={{fontSize:11,color:"#64748b",marginTop:4}}>{k.label}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14,marginBottom:14}}>
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>По видам работ</div>
+          {Object.entries(wtC).map(([k,v])=>(
+            <div key={k} style={{display:"flex",alignItems:"center",gap:8,marginBottom:7}}>
+              <WTBdg t={k}/>
+              <div style={{flex:1,fontSize:11,color:"#64748b"}}>{wtL[k]||k}</div>
+              <div style={{flex:2,background:"#f1f5f9",borderRadius:4,height:8,overflow:"hidden"}}>
+                <div style={{width:`${(v/maxWT)*100}%`,height:"100%",background:wtColor(k),borderRadius:4}}/>
+              </div>
+              <div style={{fontSize:12,fontWeight:700,width:20,textAlign:"right"}}>{v}</div>
+            </div>
+          ))}
+        </div>
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>По инженерам</div>
+          {Object.entries(eC).sort((a,b)=>b[1]-a[1]).map(([k,v])=>(
+            <div key={k} style={{display:"flex",alignItems:"center",gap:8,marginBottom:7}}>
+              <div style={{fontSize:11,color:"#334155",width:85,flexShrink:0,fontWeight:500}}>{k.split(" ")[0]}</div>
+              <div style={{flex:1,background:"#f1f5f9",borderRadius:4,height:8,overflow:"hidden"}}>
+                <div style={{width:`${(v/maxE)*100}%`,height:"100%",background:"#6366f1",borderRadius:4}}/>
+              </div>
+              <div style={{fontSize:12,fontWeight:700,width:20}}>{v}</div>
+            </div>
+          ))}
+        </div>
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>💡 Что требует внимания</div>
+          {["6 заявок без назначенного инженера","14 приборов с просроченным ТО","3 повторных выезда по Maglumi X3","Калинин А.В. перегружен (87%)","В Кургане 2 ремонта ожидают ЗЧ","5 заявок без основания для работ"].map((t,i)=>(
+            <div key={i} style={{display:"flex",gap:7,marginBottom:7,padding:"5px 8px",borderRadius:7,background:"#f8fafc"}}>
+              <span>{i<2||i===3||i===5?"🔴":i===2||i===4?"🟠":"🟡"}</span>
+              <span style={{fontSize:12,color:"#334155"}}>{t}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>По регионам</div>
+          {Object.entries(rC).map(([k,v])=>(
+            <div key={k} style={{display:"flex",alignItems:"center",gap:8,marginBottom:7}}>
+              <div style={{fontSize:11,color:"#334155",width:65,flexShrink:0}}>{k}</div>
+              <div style={{flex:1,background:"#f1f5f9",borderRadius:4,height:8,overflow:"hidden"}}>
+                <div style={{width:`${(v/maxR)*100}%`,height:"100%",background:"#22c55e",borderRadius:4}}/>
+              </div>
+              <div style={{fontSize:12,fontWeight:700,width:20}}>{v}</div>
+            </div>
+          ))}
+        </div>
+        <div style={S.card}>
+          <div style={{fontWeight:600,marginBottom:12,fontSize:13}}>Проблемные модели</div>
+          {topM.map(([m,cnt])=>(
+            <div key={m} style={{display:"flex",alignItems:"center",gap:8,marginBottom:7}}>
+              <div style={{fontSize:11,color:"#334155",width:110,flexShrink:0}}>{m}</div>
+              <div style={{flex:1,background:"#f1f5f9",borderRadius:4,height:8,overflow:"hidden"}}>
+                <div style={{width:`${(cnt/topM[0][1])*100}%`,height:"100%",background:"#ef4444",borderRadius:4}}/>
+              </div>
+              <div style={{fontSize:12,fontWeight:700,width:20}}>{cnt}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={S.card}>
+        <div style={{fontWeight:600,marginBottom:10,fontSize:13}}>🔍 Поиск по комментариям заявок</div>
+        <input style={{...S.input,width:420,marginBottom:12}} placeholder="Введите слово или фразу для поиска в комментариях…" value={cSearch} onChange={e=>setCSearch(e.target.value)}/>
+        {cMatches.length>0&&cMatches.map(r=>(
+          <div key={r.id} style={{padding:"9px 12px",borderRadius:8,background:"#f8fafc",marginBottom:7,border:"1px solid #e2e8f0"}}>
+            <div style={{display:"flex",gap:7,marginBottom:4}}>
+              <span style={{color:"#1d4ed8",fontWeight:600,fontSize:12}}>{r.id}</span>
+              <StBdg s={r.status}/><WTBdg t={r.workType}/>
+              <span style={{fontSize:12,color:"#64748b"}}>{r.equipment}</span>
+            </div>
+            <div style={{fontSize:12,color:"#475569"}}>{r.comment}</div>
+          </div>
+        ))}
+        {cSearch.length>1&&cMatches.length===0&&<div style={{fontSize:13,color:"#94a3b8"}}>Совпадений не найдено</div>}
+      </div>
+    </div>
+  );
+}
+
+// ─── APP ─────────────────────────────────────────────────────────────────────
+
+function App(){
+  const[page,setPage]=useState("dashboard");
+  const cur=NAV.find(n=>n.id===page);
+  const pages={
+    dashboard:<Dashboard setPage={setPage}/>,
+    requests:<Requests/>,
+    equipment:<Equipment/>,
+    calendar:<Calendar/>,
+    duty:<Duty/>,
+    defects:<Defects/>,
+    spareparts:<SpareParts/>,
+    instructions:<Instructions/>,
+    documents:<Documents/>,
+    analytics:<Analytics/>,
+  };
+  return(
+    <div style={S.app}>
+      {/* Sidebar */}
+      <div style={S.sidebar}>
+        <div style={S.logo}>
+          <div style={{fontSize:15,fontWeight:700,color:"#1e40af",letterSpacing:"-0.3px"}}>МедСервис</div>
+          <div style={{fontSize:11,color:"#64748b",marginTop:2}}>Сервисный отдел</div>
+        </div>
+        <div style={{padding:"10px 0 8px"}}>
+          {NAV.map(n=>(
+            <div key={n.id}
+              style={{display:"flex",alignItems:"center",gap:9,padding:"8px 14px",cursor:"pointer",
+                background:page===n.id?"#eff6ff":"transparent",color:page===n.id?"#1d4ed8":"#475569",fontWeight:page===n.id?600:400,fontSize:13,transition:"background .15s"}}
+              onClick={()=>setPage(n.id)}
+              onMouseEnter={e=>{if(page!==n.id)e.currentTarget.style.background="#f8fafc";}}
+              onMouseLeave={e=>{if(page!==n.id)e.currentTarget.style.background="transparent";}}>
+              <span style={{width:18,fontSize:14}}>{n.icon}</span>
+              {n.label}
+            </div>
+          ))}
+        </div>
+        <div style={{marginTop:"auto",padding:"12px 14px",borderTop:"1px solid #f1f5f9"}}>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{width:30,height:30,borderRadius:8,background:"#1d4ed8",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700}}>АК</div>
+            <div>
+              <div style={{fontSize:12,fontWeight:600}}>Антонова К.С.</div>
+              <div style={{fontSize:11,color:"#64748b"}}>Сервис-координатор</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {/* Main */}
+      <div style={S.main}>
+        <div style={S.header}>
+          <div>
+            <div style={{fontSize:16,fontWeight:700,color:"#0f172a"}}>{cur?.icon} {cur?.label}</div>
+            <div style={{fontSize:11,color:"#64748b",marginTop:2}}>МедСервис · Система управления сервисным отделом</div>
+          </div>
+          <div style={{display:"flex",gap:8,alignItems:"center"}}>
+            <span style={{fontSize:12,color:"#64748b"}}>27 марта 2024</span>
+            <span style={{width:7,height:7,borderRadius:"50%",background:"#22c55e",display:"inline-block"}}/>
+            <span style={{fontSize:12,color:"#22c55e"}}>Онлайн</span>
+          </div>
+        </div>
+        <div style={{flex:1,overflowY:"auto",padding:20}}>
+          {pages[page]}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
